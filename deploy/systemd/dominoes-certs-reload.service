@@ -1,0 +1,7 @@
+[Unit]
+Description=Reload the Dominoes Caliente TLS certificate
+After=dominoes.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl reload dominoes.service

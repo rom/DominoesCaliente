@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#1a0b08">
+  <meta name="description" content="Dominoes Caliente: Latin-flavoured dominoes with six variants, forty levels, bosses, 2D and 3D boards.">
+  <title>Dominoes Caliente</title>
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="modulepreload" href="js/main.js">
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <div id="seats" aria-live="polite"></div>
+    <canvas id="board2d" class="board" hidden></canvas>
+    <canvas id="board3d" class="board" hidden></canvas>
+
+    <div id="game-ui" hidden>
+      <header class="hud-top">
+        <button class="icon-btn" id="btn-menu" data-i18n-aria="key.menu" title="Menu">☰</button>
+        <div class="hud-title"><span id="hud-level"></span><span id="hud-variant"></span></div>
+        <div id="hud-scores" class="hud-scores"></div>
+        <button class="icon-btn" id="btn-view" data-i18n-aria="key.view">3D</button>
+        <button class="icon-btn" id="btn-help" data-i18n-aria="key.help">?</button>
+      </header>
+      <div id="status" class="status" role="status"></div>
+      <div id="player-card" class="player-card"></div>
+      <div id="powers" class="powers"></div>
+      <div id="actions" class="actions">
+        <button class="btn act" id="btn-draw" hidden data-i18n="game.draw">Draw</button>
+        <button class="btn act" id="btn-pass" hidden data-i18n="game.pass">Pass</button>
+      </div>
+      <div id="hand" class="hand" role="listbox" aria-orientation="horizontal"></div>
+      <div id="demo-banner" class="demo-banner" hidden><b data-i18n="game.demo">DEMO</b> <span data-i18n="game.demoExit"></span></div>
+    </div>
+
+    <div id="fx" aria-hidden="true"></div>
+    <div id="screen"></div>
+    <div id="cine"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="boot" class="boot"><div class="boot-logo"><span>Dominoes</span><em>Caliente</em></div><div class="boot-bar"><i></i></div></div>
+  </div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

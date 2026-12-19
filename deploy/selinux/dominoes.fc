@@ -1,0 +1,8 @@
+/usr/local/bin/dominoes                       --  gen_context(system_u:object_r:dominoes_exec_t,s0)
+/etc/dominoes(/.*)?                               gen_context(system_u:object_r:dominoes_etc_t,s0)
+/etc/dominoes/tls(/.*)?                           gen_context(system_u:object_r:dominoes_cert_t,s0)
+/var/lib/dominoes(/.*)?                           gen_context(system_u:object_r:dominoes_var_lib_t,s0)
+/var/lib/private/dominoes(/.*)?                   gen_context(system_u:object_r:dominoes_var_lib_t,s0)
+/var/lib/dominoes-acme(/.*)?                      gen_context(system_u:object_r:dominoes_acme_t,s0)
+/usr/lib/systemd/system/dominoes.*            --  gen_context(system_u:object_r:dominoes_unit_file_t,s0)
+/etc/systemd/system/dominoes.*                --  gen_context(system_u:object_r:dominoes_unit_file_t,s0)

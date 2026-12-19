@@ -1,0 +1,10 @@
+{
+  "name": "Dominoes Caliente",
+  "short_name": "Caliente",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1a0b08",
+  "theme_color": "#ff6a3d",
+  "icons": [{ "src": "img/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

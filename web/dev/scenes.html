@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dominoes Caliente – scene preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 14px system-ui, sans-serif; }
+  canvas#stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #bar { position: fixed; left: 8px; top: 8px; display: flex; gap: 6px; flex-wrap: wrap; z-index: 2; }
+  #bar select, #bar button, #bar label { background: rgba(0,0,0,.6); color: #fff; border: 1px solid #666; border-radius: 6px; padding: 4px 8px; }
+  #fps { position: fixed; right: 8px; top: 8px; color: #fff; background: rgba(0,0,0,.6); padding: 4px 8px; border-radius: 6px; z-index: 2; }
+  body.clean #bar, body.clean #fps { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="bar">
+  <select id="scene"></select>
+  <select id="quality"><option>high</option><option>medium</option><option>low</option></select>
+  <label><input type="checkbox" id="night"> night</label>
+  <label><input type="checkbox" id="beat"> beat</label>
+</div>
+<div id="fps"></div>
+<script type="module" src="scenes.js"></script>
+</body>
+</html>

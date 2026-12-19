@@ -1,4 +1,4 @@
-// Node tests for the rules engine and AI: node --test web/js/engine/
+// Node tests for the rules engine and AI: node --test web/js/engine/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from './rules.js';

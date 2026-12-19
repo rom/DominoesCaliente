@@ -201,13 +201,13 @@ export function createBoard3D(canvas, opts = {}) {
 
   function fit(immediate) {
     const b = lay.bounds;
-    const bw = b.maxX - b.minX + 6, bh = b.maxY - b.minY + 9;
+    const bw = b.maxX - b.minX + 4, bh = b.maxY - b.minY + 6;
     const fov = (camera.fov * Math.PI) / 180;
     const fitH = bh / 2 / Math.tan(fov / 2);
     const fitW = bw / 2 / Math.tan(fov / 2) / camera.aspect;
-    goal.dist = Math.max(11, Math.max(fitH, fitW) * 1.05);
+    goal.dist = Math.max(9, Math.max(fitH, fitW) * 1.05);
     goal.x = (b.minX + b.maxX) / 2;
-    goal.z = (b.minY + b.maxY) / 2 - 1.5;
+    goal.z = (b.minY + b.maxY) / 2 + 1.6;
     // the table is just big enough for the line, the opponents' hands and the
     // boneyard, so the venue and the opponents stay visible behind it
     const xmin = Math.min(b.minX - 3, -12), xmax = Math.max(b.maxX + 8, 12);

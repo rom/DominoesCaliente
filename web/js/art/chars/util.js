@@ -2,7 +2,6 @@
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
-export const TAU = Math.PI * 2;
 
 /** Format a number for SVG attributes (2 decimals, no trailing zeros). */
 export const f = (n) => Math.round(n * 100) / 100;

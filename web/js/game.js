@@ -89,9 +89,13 @@ class Match {
     seats.innerHTML = '';
     const n = this.st.players.length - 1;
     const pos = n === 1 ? [50] : n === 2 ? [27, 73] : [18, 50, 82];
+    // the opponents sit behind the table's far edge (--table-top); their
+    // height is what is left above it under the HUD
     const portrait = innerWidth < innerHeight;
-    const wv = portrait ? (n === 1 ? 62 : 46) : (n === 1 ? 34 : 26);
-    seats.style.setProperty('--seat-w', `min(${wv}vw, ${n === 1 ? 46 : 36}vh)`);
+    const top = portrait ? 33 : 40;
+    document.documentElement.style.setProperty('--table-top', top + 'vh');
+    const wv = portrait ? (n === 1 ? 62 : 44) : (n === 1 ? 34 : 24);
+    seats.style.setProperty('--seat-w', `min(${wv}vw, ${((top - 4) * 0.8).toFixed(1)}vh)`);
     this.characters = [null];
     for (let i = 1; i <= n; i++) {
       const p = this.st.players[i];
@@ -101,10 +105,6 @@ class Match {
       let handle = null;
       try { handle = createCharacter(p.charId, { lang: settings().lang, framing: 'half', mirror: n > 1 && i === 1 }); } catch (e) { console.warn(e); }
       if (handle) div.appendChild(handle.el);
-      const plate = document.createElement('div');
-      plate.className = 'nameplate';
-      plate.textContent = p.name;
-      div.appendChild(plate);
       seats.appendChild(div);
       const entry = this.rosterOf(p.charId);
       this.characters.push(handle ? { handle, el: div, quotes: entry?.quotes || {}, x: pos[i - 1] / 100 } : null);

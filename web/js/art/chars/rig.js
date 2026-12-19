@@ -529,7 +529,7 @@ export class Actor {
     if (this.p.glint) {
       const ph = (T % 4.5) / 4.5;
       const v = st.m.smR > 0.4 && ph < 0.12 ? Math.sin((ph / 0.12) * Math.PI) : 0;
-      this.set(this.p.glint, 'transform', `translate(${HX + 7} ${f(this.g.mouthY + 1 + (this.mouthKey ? 0 : 0))}) rotate(${f(ph * 200)}) scale(${f(v * 0.7)})`);
+      this.set(this.p.glint, 'transform', `translate(${HX + 7} ${f(this.g.mouthY + 1)}) rotate(${f(ph * 200)}) scale(${f(v * 0.7)})`);
     }
     // earrings swing with head motion
     const sw = Math.sin(T * 2.1 + this.seed) * 4 - st.tilt * 1.5;

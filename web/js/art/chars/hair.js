@@ -5,7 +5,7 @@
 // Every style mixes a gradient base shape with dozens of individual strand
 // strokes and a sheen highlight for an illustrated, glossy look.
 
-import { f, rng, shade, mix } from './util.js';
+import { f, rng, shade } from './util.js';
 import { HX } from './face.js';
 
 /** Hair cap following the skull, with a hairline across the forehead. */
@@ -48,7 +48,7 @@ function curls(R, cx, cy, rx, ry, n, r0, r1, hc, u, inner = 0) {
   return s;
 }
 
-const sheen = (d, op = 0.28) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity="${op}" filter="none"/>`;
+const sheen = (d, op = 0.28) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity="${op}"/>`;
 
 export function buildHair(t, g, col, u) {
   const R = rng(t.seed * 31 + 11);
@@ -64,7 +64,7 @@ export function buildHair(t, g, col, u) {
       for (const s of [-1, 1]) {
         front += `<path d="M${HX + s * (tw + 3)},152C${HX + s * (tw + 6)},130,${HX + s * (tw + 2)},110,${HX + s * (tw - 8)},100C${HX + s * (tw - 4)},115,${HX + s * (tw - 5)},130,${HX + s * (tw - 4)},152Z" fill="${G}"/>`;
       }
-      front += combStrands(R, g, 10, hl, 0.4, 100, 140, 1.05, 0.8).replace('<path', '<path clip-path="none"');
+      front += combStrands(R, g, 10, hl, 0.4, 100, 140, 1.05, 0.8);
       front += `<ellipse cx="${HX - 10}" cy="94" rx="20" ry="9" fill="#fff" opacity=".2"/>`;
       break;
     }

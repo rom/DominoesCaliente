@@ -30,7 +30,7 @@ test:
 
 # rules engine and AI tests (Node 18+)
 jstest:
-	node --test web/js/engine/
+	node --test web/js/engine/*.test.mjs
 
 # also vet for arm64 and macOS, so Linux/arch specific code stays behind
 # build tags

@@ -213,7 +213,7 @@ launcher. `deploy/arcade/arcade-entry.json` is the catalog entry.
 
 - `go test ./...`: configuration, score validation and storage, HTTP
   handlers and headers, sandbox filter construction.
-- `node --test web/js/engine/`: complete matches of every variant and player
+- `node --test web/js/engine/*.test.mjs`: complete matches of every variant and player
   count, scoring rules, openings, AI strength ordering.
 - `scripts/screenshots.mjs`: drives the real game in headless Chromium and
   writes the README screenshots.

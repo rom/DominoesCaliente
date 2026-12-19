@@ -2,10 +2,10 @@
 //
 // One lazily created AudioContext and the mixer every sound goes through:
 //
-//   tracks ──► musicBus ──► musicDuck ──┐
-//      └─► musicVerbIn ─► convolver ─► musicBus
-//   sfx    ──► sfxBus ─────────────────┼─► master ─► glue comp ─► limiter ─► out ─► speakers
-//      └─► sfxVerbIn ─► convolver ─► sfxBus
+//   tracks ─► musicBus ─► air shelf ─► musicDuck ─┐
+//     └─► musicVerbIn ─► convolver ─► musicBus     │
+//   sfx ───► sfxBus ──────────────────────────────┼─► master ─► glue comp ─► limiter ─► out
+//     └─► sfxVerbIn ─► convolver ─► sfxBus
 //
 // The context is created on the first user gesture (browsers refuse to start
 // audio before one). Until then every public call is a harmless no-op. The
@@ -41,7 +41,7 @@ function buildGraph(ctx) {
     return n;
   };
   const out = g(S.muted ? 0 : 1);
-  const master = g(0.9);
+  const master = g(0.78);
 
   // Gentle glue compressor, then a fast brick-wall-ish limiter for safety.
   const glue = ctx.createDynamicsCompressor();
@@ -61,7 +61,11 @@ function buildGraph(ctx) {
 
   const musicBus = g(volToGain(S.musicVol));
   const musicDuck = g(1);
-  musicBus.connect(musicDuck).connect(master);
+  const air = ctx.createBiquadFilter(); // a little sparkle on the synthesised mix
+  air.type = 'highshelf';
+  air.frequency.value = 4000;
+  air.gain.value = 2.5;
+  musicBus.connect(air).connect(musicDuck).connect(master);
   const sfxBus = g(volToGain(S.sfxVol));
   sfxBus.connect(master);
 

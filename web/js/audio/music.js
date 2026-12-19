@@ -926,6 +926,14 @@ function scaleStep(m, n, pcs) {
   return x;
 }
 
+/** Bring m into [lo, hi] by moving within pcs (never off the scale). */
+function fitRange(m, pcs, lo, hi) {
+  let x = m;
+  while (x > hi) x = scaleStep(x, -1, pcs);
+  while (x < lo) x = scaleStep(x, 1, pcs);
+  return x;
+}
+
 const bassRoot = (pc) => 31 + mod12(pc - 31); // G1..F#2
 
 // ---------------------------------------------------------------------------
@@ -1005,13 +1013,13 @@ const FANFARE = pat('X.X. X... L--- ---- | X.X. X... L--- ----');
 
 const part = (kind, inst, o = {}) => ({ kind, inst, in: 'iABC', min: 0, vol: 0.5, pan: 0, ...o });
 
-const CLAVE = part('drum', 'clave', { pats: [P.claveSon], clave: true, in: 'ABC', vol: 0.32, pan: 0.35 });
+const CLAVE = part('drum', 'clave', { pats: [P.claveSon], clave: true, in: 'ABC', vol: 0.38, pan: 0.35 });
 const CONGA = part('drum', 'conga', {
   pats: [P.tumbao, P.tumbao2], clave: true, fill: P.congaFill, vol: 0.62, pan: 0.28,
 });
 const BONGO = part('drum', 'bongo', { pats: [P.martillo, P.martillo2], in: 'iA', vol: 0.45, pan: -0.3 });
 const BONGO_BELL = part('drum', 'bell', { pats: [P.bongoBell], in: 'BC', min: 0.3, vol: 0.4, pan: -0.25 });
-const GUIRO = part('drum', 'guiro', { pats: [P.guiroSon], in: 'AB', vol: 0.4, pan: 0.45 });
+const GUIRO = part('drum', 'guiro', { pats: [P.guiroSon], in: 'AB', vol: 0.52, pan: 0.45 });
 const TIMB_CASCARA = part('drum', 'timbales', {
   pats: [P.cascara], clave: true, fill: P.timbalFill, in: 'AB', min: 0.25, vol: 0.38, pan: -0.15,
 });
@@ -1033,18 +1041,20 @@ const M = {
 
 const STYLES = {
   son_montuno: {
+    trim: -1,
     name: { en: 'Son montuno', sv: 'Son montuno' },
     bpm: [108, 124], mode: 'either', clave: 'either', verb: 0.2,
     prog: { major: { A: M.sonA, B: M.sonB }, minor: { A: M.minA, B: M.minB } },
     leads: ['trumpet', 'tres', 'flute'],
     parts: [CLAVE, CONGA, BONGO, BONGO_BELL, GUIRO,
-      part('drum', 'maracas', { pats: [P.maracas], in: 'iAB', vol: 0.3, pan: -0.45 }),
+      part('drum', 'maracas', { pats: [P.maracas], in: 'iAB', vol: 0.45, pan: -0.45 }),
       BASS_TUMBAO,
       part('arp', 'tres', { pats: [P.tresGuajeo], clave: true, lo: 60, hi: 76, ring: 2, vol: 0.6, pan: 0.2 }),
-      { ...MONTUNO, in: 'BC', min: 0.2 },
+      { ...MONTUNO, in: 'ABC', min: 0.45, vol: 0.45 },
       { ...BRASS, inst: 'trumpet' }, LEAD, CRASH],
   },
   danzon: {
+    trim: 1,
     name: { en: 'Danzón', sv: 'Danzón' },
     bpm: [100, 114], mode: 'either', clave: 'either', verb: 0.24,
     prog: {
@@ -1064,6 +1074,7 @@ const STYLES = {
       CRASH],
   },
   bossa: {
+    trim: -3,
     name: { en: 'Bossa nova', sv: 'Bossa nova' },
     bpm: [126, 140], mode: 'major', clave: '3-2', verb: 0.22,
     prog: {
@@ -1076,7 +1087,7 @@ const STYLES = {
     parts: [
       part('drum', 'rim', { pats: [P.claveBossa], clave: true, in: 'ABC', vol: 0.38, pan: -0.2 }),
       part('drum', 'kick', { pats: [pat('K... ..k. K... ..k.')], in: 'ABC', vol: 0.45 }),
-      part('drum', 'shaker', { pats: [pat('Ssss Ssss Ssss Ssss')], vol: 0.35, pan: 0.35 }),
+      part('drum', 'shaker', { pats: [pat('Ssss Ssss Ssss Ssss')], vol: 0.45, pan: 0.35 }),
       part('drum', 'conga', { pats: [pat('h... ..o. h... o.o.')], in: 'BC', min: 0.4, vol: 0.4, pan: 0.3 }),
       part('bass', 'bass', { pats: [pat('R... ..R. F... ..F.')], vol: 0.7 }),
       part('comp', 'nylon', { pats: [pat('B..c ..c. F..c ..c. | B..c ..c. F.c. .c..')], clave: true, lo: 55, hi: 72, vol: 0.65, pan: 0.15 }),
@@ -1084,6 +1095,7 @@ const STYLES = {
       { ...LEAD, in: 'AC' }],
   },
   cha_cha: {
+    trim: -0.5,
     name: { en: 'Cha-cha-chá', sv: 'Cha-cha-chá' },
     bpm: [112, 124], mode: 'either', clave: '3-2', verb: 0.2,
     prog: {
@@ -1093,7 +1105,7 @@ const STYLES = {
     leads: ['flute', 'violin', 'piano'],
     parts: [
       part('drum', 'bell', { pats: [P.chachaBell], in: 'ABC', vol: 0.42, pan: -0.3 }),
-      part('drum', 'guiro', { pats: [P.guiroSon], vol: 0.42, pan: 0.45 }),
+      part('drum', 'guiro', { pats: [P.guiroSon], vol: 0.55, pan: 0.45 }),
       part('drum', 'conga', { pats: [pat('h.t. s.t. h.t. O.O.')], fill: P.congaFill, vol: 0.55, pan: 0.28 }),
       part('drum', 'timbales', { pats: [pat('.... .... .... h.h.'), pat('.... .... .... h.l.')], fill: P.timbalFill, in: 'ABC', min: 0.2, vol: 0.4 }),
       part('bass', 'bass', { pats: [pat('R... .... F... ..N.')], vol: 0.75 }),
@@ -1102,6 +1114,7 @@ const STYLES = {
       { ...LEAD, in: 'AC' }, CRASH],
   },
   bolero: {
+    trim: -0.5,
     name: { en: 'Bolero', sv: 'Bolero' },
     bpm: [70, 84], mode: 'either', clave: '2-3', verb: 0.28,
     slowLead: true,
@@ -1120,6 +1133,7 @@ const STYLES = {
       { ...LEAD, in: 'AC' }],
   },
   latin_jazz: {
+    trim: -0.5,
     name: { en: 'Latin jazz', sv: 'Latinjazz' },
     bpm: [134, 172], mode: 'either', clave: 'either', verb: 0.2,
     prog: {
@@ -1137,6 +1151,7 @@ const STYLES = {
       { ...BRASS, inst: 'sax', in: 'C', lo: 66, hi: 79 }, LEAD, CRASH],
   },
   salsa: {
+    trim: -2,
     name: { en: 'Salsa dura', sv: 'Salsa dura' },
     bpm: [176, 196], mode: 'minor', clave: 'either', verb: 0.16,
     prog: { minor: { A: M.minA, B: M.minB }, major: { A: M.sonA, B: M.sonB } },
@@ -1145,6 +1160,7 @@ const STYLES = {
       { ...BRASS, inst: 'brass', in: 'iBC', min: 0.2 }, LEAD, CRASH],
   },
   mambo: {
+    trim: -2,
     name: { en: 'Mambo', sv: 'Mambo' },
     bpm: [180, 198], mode: 'either', clave: 'either', verb: 0.18,
     prog: { major: { A: M.sonA, B: M.sonB }, minor: { A: M.minA, B: M.minB } },
@@ -1156,6 +1172,7 @@ const STYLES = {
       { ...LEAD, in: 'A', min: 0.2 }, CRASH],
   },
   latin_house: {
+    trim: -1.5,
     name: { en: 'Latin house', sv: 'Latin house' },
     bpm: [122, 126], mode: 'minor', clave: '2-3', verb: 0.16,
     prog: {
@@ -1177,6 +1194,7 @@ const STYLES = {
       { ...LEAD, in: 'B' }, { ...BRASS, inst: 'brass', in: 'C', min: 0.2 }, CRASH],
   },
   rumba_flamenca: {
+    trim: 0,
     name: { en: 'Rumba flamenca', sv: 'Rumba flamenca' },
     bpm: [104, 120], mode: 'minor', clave: '3-2', verb: 0.2, scale: 'phrygianDom',
     prog: {
@@ -1191,6 +1209,7 @@ const STYLES = {
       { ...LEAD, inst: null, in: 'AC' }],
   },
   bachata: {
+    trim: -0.5,
     name: { en: 'Bachata', sv: 'Bachata' },
     bpm: [124, 134], mode: 'minor', clave: '3-2', verb: 0.2,
     prog: {
@@ -1207,6 +1226,7 @@ const STYLES = {
       { ...LEAD, in: 'AC' }],
   },
   cumbia: {
+    trim: 0,
     name: { en: 'Cumbia', sv: 'Cumbia' },
     bpm: [88, 98], mode: 'either', clave: '3-2', verb: 0.2,
     prog: {
@@ -1215,7 +1235,7 @@ const STYLES = {
     },
     leads: ['accordion', 'marimba', 'flute'],
     parts: [
-      part('drum', 'guiro', { pats: [P.guiroCumbia], vol: 0.42, pan: 0.4 }),
+      part('drum', 'guiro', { pats: [P.guiroCumbia], vol: 0.55, pan: 0.4 }),
       part('drum', 'kick', { pats: [pat('K... .... K... ....')], in: 'ABC', vol: 0.55 }),
       part('drum', 'conga', { pats: [pat('h.o. h.o. h.o. s.o.'), pat('h.o. h.oo h.o. s.O.')], fill: P.congaFill, vol: 0.5, pan: 0.25 }),
       part('drum', 'bell', { pats: [pat('.... c... .... c...')], in: 'BC', min: 0.45, vol: 0.3, pan: -0.3 }),
@@ -1225,6 +1245,7 @@ const STYLES = {
       part('stab', 'accordion', { riffs: RIFFS, in: 'B', min: 0.3, lo: 67, hi: 81, vol: 0.5 })],
   },
   merengue: {
+    trim: -0.5,
     name: { en: 'Merengue', sv: 'Merengue' },
     bpm: [132, 150], mode: 'major', clave: '3-2', verb: 0.16,
     prog: { major: { A: [['I', 'V7', 'V7', 'I'], ['I', 'IV', 'V7', 'I'], ['ii7', 'V7', 'I', 'I']], B: [['IV', 'I', 'V7', 'I'], ['vi', 'ii', 'V7', 'I']] } },
@@ -1239,6 +1260,7 @@ const STYLES = {
       { ...BRASS, inst: 'sax', in: 'BC', min: 0.2, lo: 64, hi: 77 }, CRASH],
   },
   reggaeton: {
+    trim: -0.3,
     name: { en: 'Reggaeton-lite', sv: 'Lätt reggaeton' },
     bpm: [90, 98], mode: 'minor', clave: '3-2', verb: 0.2,
     prog: { minor: { A: [['i', 'bVI', 'bIII', 'bVII'], ['i', 'iv', 'bVI', 'V']], B: [['bVI', 'bVII', 'i', 'i'], ['iv', 'bVI', 'bVII', 'V7']] } },
@@ -1254,6 +1276,7 @@ const STYLES = {
       { ...LEAD, in: 'AC' }],
   },
   boss: {
+    trim: -3,
     name: { en: 'Boss descarga', sv: 'Bossdescarga' },
     bpm: [148, 166], mode: 'minor', clave: 'either', verb: 0.22, scale: 'harmonic',
     prog: {
@@ -1272,6 +1295,7 @@ const STYLES = {
       LEAD, CRASH],
   },
   mega: {
+    trim: -4,
     name: { en: 'Megaboss finale', sv: 'Megabossfinal' },
     bpm: [160, 172], mode: 'minor', clave: '3-2', verb: 0.3, scale: 'harmonic',
     prog: {
@@ -1396,8 +1420,9 @@ function buildDef(spec) {
   ];
   if (fixed.fanfare) form[0] = { type: 'i', bars: 2, chords: parseProg(['I', 'V7'], tonic) };
   const leadInst = pick(rng, st.leads);
+  const trim = Math.pow(10, (st.trim || 0) / 20); // per-style loudness match
   const parts = st.parts.map((p, i) => {
-    const q = { ...p, idx: i };
+    const q = { ...p, idx: i, vol: p.vol * trim };
     if (q.kind === 'lead') q.inst = leadInst;
     if (q.kind === 'stab') q.riffChoice = Math.floor(rng() * 1000);
     return q;
@@ -1408,7 +1433,7 @@ function buildDef(spec) {
   const styleName = st.name;
   return {
     id: d.id, styleId, seed, tonic, minor, bpm, clave, form, parts,
-    scale: SCALES[scaleName],
+    scale: SCALES[scaleName].map((x) => mod12(x + tonic)), // pitch classes
     tonicChord: parseChord(minor ? 'i' : 'I', tonic),
     verb: d.scene ? (SCENE_VERB[d.scene] + st.verb) / 2 : st.verb,
     level: d.level || null,
@@ -1473,9 +1498,9 @@ function genLead(def, sec, range, rng) {
         if (rng() < 0.12) step = 0;
       }
       moves.push(step);
-      m = clamp(scaleStep(m, step, pcs), lo, hi);
-      if (strong) m = clamp(nearestIn(m, ch.pcs), lo, hi);
-      if (last) m = clamp(nearestIn(m, [ch.root]), lo, hi);
+      m = fitRange(scaleStep(m, step, pcs), pcs, lo, hi);
+      if (strong) m = fitRange(nearestIn(m, ch.pcs), ch.pcs, lo, hi);
+      if (last) m = fitRange(nearestIn(m, [ch.root]), [ch.root], lo, hi);
       notes.push({ step: abs, midi: m, len, vel: strong ? 0.95 : 0.8 });
       k++;
     }
@@ -1496,7 +1521,7 @@ function genRiff(sec, riff, lo, hi, rng) {
     // anticipated hits on the last eighth of a half-bar take the next chord
     const ah = (s % 8) >= 6 ? s + 2 : s;
     const ch = sec.chords[(ah >> 3) % sec.chords.length];
-    top = clamp(nearestIn(top + Math.round((rng() - 0.5) * 5), ch.pcs), lo, hi);
+    top = fitRange(nearestIn(top + Math.round((rng() - 0.5) * 5), ch.pcs), ch.pcs, lo, hi);
     const v = [top];
     let x = top;
     for (let k = 0; k < 2; k++) { // two chord tones below the lead trumpet

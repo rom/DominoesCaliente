@@ -881,7 +881,7 @@ export function playCinematic(container, spec = {}) {
       camTo({ x: 0.5, y: 0.25, z: 1.1, blur: 0 }, 2.2, 'inout');
       await wait(1.6);
       for (const a of actors) a.wrap.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: 'forwards' });
-      await rollCredits(9);
+      await rollCredits(8);
     },
 
     async credits() {

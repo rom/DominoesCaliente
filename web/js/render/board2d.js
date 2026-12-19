@@ -31,7 +31,8 @@ export function createBoard2D(canvas, opts = {}) {
   function mRect() {
     // the mat leaves room for the hand (bottom) and the opponents (top)
     const padX = Math.max(10, w * 0.03);
-    const top = h * (opts.topFrac ?? 0.2);
+    const tt = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--table-top'));
+    const top = h * (opts.topFrac ?? (tt ? tt / 100 : 0.2));
     const bottom = h * (opts.bottomFrac ?? 0.24);
     return { x: padX, y: top, w: w - padX * 2, h: Math.max(80, h - top - bottom) };
   }

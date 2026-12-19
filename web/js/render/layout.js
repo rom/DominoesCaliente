@@ -113,7 +113,7 @@ function layoutTrains(board, aspect) {
   });
   const bounds = boundsOf(tiles);
   bounds.minX = Math.min(bounds.minX, -2.6);
-  bounds.maxX = Math.max(bounds.maxX, 10 * Math.min(1.6, aspect));
+  bounds.maxX = Math.max(bounds.maxX, 6 * Math.min(1.6, aspect));
   bounds.minY = Math.min(bounds.minY, y0 - 1.2);
   bounds.maxY = Math.max(bounds.maxY, y0 + (n - 1) * rowH + 1.2);
   return { tiles, ends, bounds };

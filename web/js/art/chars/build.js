@@ -209,13 +209,13 @@ export function buildSVG(t, u, opts = {}) {
     const S = side < 0 ? 'L' : 'R';
     return `<g data-p="ua${S}">${upperArm(b, outfit.sleeves, col, u)}</g>` +
       `<g data-p="fa${S}">${foreArm(b, outfit.sleeves, col, u, t)}${side < 0 ? wristWear(b, t, col, u) : ''}</g>` +
-      `<g data-p="h${S}"><g transform="scale(${side < 0 ? -1 : 1} 1)">${buildHands(t, b, col, u, side)}</g></g>`;
+      `<g data-p="h${S}"><g transform="scale(${side < 0 ? -1 : 1} 1)">${buildHands(t, b, col, u)}</g></g>`;
   };
 
   const sweat = `<g data-p="sweat" opacity="0"><path d="M${HX + g.tw - 6},112q-5,9,0,12q5,-3,0,-12Z" fill="#cfefff" stroke="#8cc8e8" stroke-width=".8"/><circle cx="${HX + g.tw - 7}" cy="120" r="1" fill="#fff"/></g>`;
   const mirror = opts.mirror ? ` transform="translate(400 0) scale(-1 1)"` : '';
   const markup =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view.join(' ')}" preserveAspectRatio="xMidYMax meet" class="dc-char-svg" role="img" aria-label="${t.name || ''}">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view.join(' ')}" preserveAspectRatio="xMidYMax meet" class="dc-char-svg" role="img" aria-label="${String(t.name || '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';')}">` +
     defs(t, col, u) +
     `<g data-p="mirror"${mirror}><g data-p="root">` +
     `<g data-p="aura">${boss.aura}</g>` +

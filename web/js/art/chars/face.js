@@ -5,7 +5,7 @@
 // brows, mouth) are produced by the *Path functions below, which the rig
 // calls again whenever the expression changes.
 
-import { f, mix, shade, rng } from './util.js';
+import { f, shade, rng } from './util.js';
 
 export const HX = 200;
 export const EYE_Y = 150;

@@ -316,7 +316,7 @@ const SFX = {
     return 0.3;
   },
   hover(d, t) {
-    tone(d, t, 2400, 2350, 0.012, 0.09);
+    tone(d, t, 2400, 2350, 0.012, 0.16);
     return 0.1;
   },
   invalid(d, t) {
@@ -458,7 +458,7 @@ const SFX = {
     return 2.8;
   },
   whoosh(d, t) {
-    sweep(d, t, 0.45, [300, 2800, 600], 0.5, 1.3);
+    sweep(d, t, 0.45, [300, 2800, 600], 0.8, 1.3);
     return 0.6;
   },
   stamina(d, t) {

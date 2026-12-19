@@ -6,7 +6,7 @@
 // with the wrist at the origin and the fingers pointing along +y; several
 // hand shapes exist and the rig shows one at a time.
 
-import { f, rng, shade, mix } from './util.js';
+import { f, rng, shade } from './util.js';
 import { HX } from './face.js';
 
 const BUILDS = {
@@ -49,7 +49,7 @@ export function neckMarkup(b, col, u) {
 
 // ---- outfits -----------------------------------------------------------------
 
-const buttons = (x, ys, r, fill, u) => ys.map((y) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.3}" r="${r * 0.35}" fill="#fff" opacity=".5"/>`).join('');
+const buttons = (x, ys, r, fill) => ys.map((y) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/><circle cx="${x - r * 0.3}" cy="${y - r * 0.3}" r="${r * 0.35}" fill="#fff" opacity=".5"/>`).join('');
 
 /**
  * Returns {torso, sleeves:{type, fill, cuff}} where torso is the markup for
@@ -92,11 +92,11 @@ export function buildOutfit(t, b, col, u) {
         const px = HX + sx * 52;
         s += `<path d="M${px - 16},330h32v30q-16,4,-32,0Z" fill="${cloth}" stroke="${cd}" stroke-width="1" opacity=".95"/>`;
         s += `<path d="M${px - 17},324h34l-2,10q-15,5,-30,0Z" fill="${cl}" stroke="${cd}" stroke-width="1"/>`;
-        s += buttons(px, [331], 2.4, col.button, u);
+        s += buttons(px, [331], 2.4, col.button);
         s += `<path d="M${px - 16},446h32v54h-32Z" fill="${cloth}" stroke="${cd}" stroke-width="1" opacity=".9"/><path d="M${px - 17},440h34l-2,10q-15,5,-30,0Z" fill="${cl}" stroke="${cd}" stroke-width="1"/>`;
       }
       s += `<path d="M${HX},300V500" stroke="${cd}" stroke-width="1.4" opacity=".6"/>`;
-      s += buttons(HX + 3, [318, 352, 386, 420, 454, 488], 2.5, col.button, u);
+      s += buttons(HX + 3, [318, 352, 386, 420, 454, 488], 2.5, col.button);
       // spread collar
       for (const sx of [-1, 1]) {
         s += `<path d="M${HX + sx * (b.nw + 5)},244C${HX + sx * (b.nw + 22)},250,${HX + sx * 44},262,${HX + sx * 46},${272}L${HX + sx * 14},${300}L${HX + sx * (b.nw - 2)},258Z" fill="${cl}" stroke="${cd}" stroke-width="1.1"/>`;
@@ -140,7 +140,7 @@ export function buildOutfit(t, b, col, u) {
       s += `<path d="${v(hw ? 304 : 282)}Z" fill="${col.undershirt || col.skin}"/>`;
       if (!col.undershirt) s += `<path d="M${HX - 10},262L${HX},${hw ? 300 : 280}L${HX + 10},262" fill="${col.skinD}" opacity=".25"/>`;
       s += `<path d="M${HX},${hw ? 304 : 282}V${hw ? 500 : 320}" stroke="${cd}" stroke-width="1.3" opacity=".6"/>`;
-      s += buttons(HX + 3, hw ? [330, 375, 420, 465] : [294, 310], 2.4, col.button, u);
+      s += buttons(HX + 3, hw ? [330, 375, 420, 465] : [294, 310], 2.4, col.button);
       for (const sx of [-1, 1]) {
         s += hw
           ? `<path d="M${HX + sx * (b.nw + 5)},244C${HX + sx * (b.nw + 24)},252,${HX + sx * 48},266,${HX + sx * 50},${276}L${HX + sx * 2},${304}L${HX + sx * (b.nw - 2)},258Z" fill="${fill}" stroke="${cd}" stroke-width="1.1"/>`
@@ -160,7 +160,7 @@ export function buildOutfit(t, b, col, u) {
         // waistcoat
         s += `<path d="M${HX - b.nw - 4},262L${HX},350L${HX + b.nw + 4},262L${HX + b.sw - 26},300L${HX + b.ww - 4},500L${HX - b.ww + 4},500L${HX - b.sw + 26},300Z" fill="${fill}"/>`;
         s += `<path d="M${HX - b.nw - 4},262L${HX},350L${HX + b.nw + 4},262L${HX + b.sw - 26},300L${HX + b.ww - 4},500L${HX - b.ww + 4},500L${HX - b.sw + 26},300Z" fill="url(#${u}clothShade)"/>`;
-        s += buttons(HX, [372, 404, 436, 468], 2.6, col.button, u);
+        s += buttons(HX, [372, 404, 436, 468], 2.6, col.button);
         s += `<path d="M${HX - 50},420h26M${HX + 24},420h26" stroke="${cd}" stroke-width="2" opacity=".7"/>`;
         if (t.acc.includes('watchchain')) s += `<path d="M${HX},404Q${HX + 22},430,${HX + 40},420" stroke="url(#${u}gold)" stroke-width="1.6" fill="none" stroke-dasharray="2 1"/>`;
         sleeves.type = 'rolled';
@@ -178,7 +178,7 @@ export function buildOutfit(t, b, col, u) {
         s += `<path d="M${HX + 34},330l26,-3l2,6l-26,3Z" fill="${cd}" opacity=".6"/>`;
         if (col.pocketSquare) s += `<path d="M${HX + 38},331l5,-10l5,7l5,-9l4,10Z" fill="${col.pocketSquare}"/>`;
         s += `<path d="M${HX + 3},390V500" stroke="${cd}" stroke-width="1.4"/>`;
-        s += buttons(HX + 8, [430, 470], 3, col.button, u);
+        s += buttons(HX + 8, [430, 470], 3, col.button);
         sleeves.type = 'long';
         sleeves.cuff = shirt;
       }
@@ -199,7 +199,7 @@ export function buildOutfit(t, b, col, u) {
       s += `<path d="${tp}" fill="url(#${u}cloth)"/>` + shadeOver;
       s += `<path d="M${HX - b.nw - 6},246L${HX + b.nw + 6},246L${HX + b.nw + 6},262Q${HX},270,${HX - b.nw - 6},262Z" fill="${cl}" stroke="${cd}" stroke-width="1"/>`;
       s += `<path d="M${HX - 30},262L${HX + 40},290L${HX + 44},500" stroke="${cd}" stroke-width="1.5" fill="none" opacity=".5"/>`;
-      s += buttons(HX - 18, [300, 345, 390, 435, 480], 3, '#e9e4d8', u) + buttons(HX + 26, [300, 345, 390, 435, 480], 3, '#e9e4d8', u);
+      s += buttons(HX - 18, [300, 345, 390, 435, 480], 3, '#e9e4d8') + buttons(HX + 26, [300, 345, 390, 435, 480], 3, '#e9e4d8');
       s += `<path d="M${HX - 46},340h22" stroke="${col.cloth2}" stroke-width="3"/>`;
       s += folds(6, 0.2);
       sleeves.type = 'rolled';
@@ -359,9 +359,9 @@ export function tileMarkup(w, h, u, back, pips = [5, 3]) {
 
 /**
  * All hand shapes for one hand. Returns markup with one <g data-p="hs-NAME">
- * per shape. side: -1 for the screen-left hand (mirrored), +1 for right.
+ * per shape (drawn for the screen-right hand; the left one is mirrored).
  */
-export function buildHands(t, b, col, u, side) {
+export function buildHands(t, b, col, u) {
   const hs = b.hs;
   const rings = t.acc.includes('rings');
   const ring = (x, y) => (rings ? `<ellipse cx="${x}" cy="${y}" rx="3.6" ry="1.8" fill="url(#${u}gold)"/>${t.boss ? `<circle cx="${x}" cy="${y - 0.5}" r="1.6" fill="${col.gem || '#e33'}"/>` : ''}` : '');

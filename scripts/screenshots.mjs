@@ -90,7 +90,7 @@ try {
   // a boss intro film sequence (start a run at level 10 through local storage)
   p = await page(W, { cine: true });
   await p.evaluate(() => {
-    localStorage.setItem('dc.run.v1', JSON.stringify({ difficulty: 'hard', avatar: null, name: 'Sol', level: 10, maxLevel: 10, lives: 3, score: 14200, xp: 5200, stamina: 12, strength: 10, started: Date.now(), playSeconds: 3000, won: [1, 2, 3, 4, 5, 6, 7, 8, 9], over: false, finished: false, submitted: false }));
+    localStorage.setItem('dc.run.v1', JSON.stringify({ difficulty: 'hard', avatar: 'rico', name: 'Sol', level: 10, maxLevel: 10, lives: 3, score: 14200, xp: 5200, stamina: 12, strength: 10, started: Date.now(), playSeconds: 3000, won: [1, 2, 3, 4, 5, 6, 7, 8, 9], over: false, finished: false, submitted: false }));
   });
   await p.reload(); await p.waitForSelector('#boot', { state: 'detached' }); await sleep(800);
   await p.click('[data-go="continue"]'); await sleep(1500);
@@ -124,7 +124,7 @@ try {
   await p.context().close();
 
   p = await page({ width: 3840, height: 2160 }, { view: '3d' });
-  await p.click('[data-go="demo"]'); await sleep(9000);
+  await p.click('[data-go="demo"]'); await sleep(22000);
   await shot(p, 'demo-4k');
   await p.context().close();
 } finally {

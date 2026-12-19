@@ -1,0 +1,92 @@
+{
+  "id": "dominoes-caliente",
+  "title": "Dominoes Caliente",
+  "tagline": "Slam the bones, feel the heat",
+  "description": "Latin-flavoured dominoes in six variants (Draw, Block, All Fives, Fives & Threes, Cuban and Mexican Train) across 40 campaign levels with a boss every ten levels and a megaboss at level 40. Play in a Havana garden, a Florida garden, a latino café, a club, a pub, a small town or the big city by night, in 2D or 3D. Six difficulties from Super Easy to Insane, XP, stamina and strength, English and Swedish.",
+  "genre": "Board game",
+  "color": "#ff6a3d",
+  "cover": "dominoes-caliente.jpg",
+  "players": "1",
+  "tags": [
+    "dominoes",
+    "6 variants",
+    "40 levels",
+    "bosses",
+    "2D/3D",
+    "6 difficulties",
+    "gamepad"
+  ],
+  "command": "dominoes",
+  "args": [
+    "-listen",
+    "{address}",
+    "-port",
+    "{port}",
+    "-data-dir",
+    "{data}",
+    "-trusted-proxies",
+    "127.0.0.1/32,::1/128"
+  ],
+  "healthPath": "/healthz",
+  "nativeGamepad": true,
+  "highScores": {
+    "paths": [
+      "/api/scores?difficulty=all"
+    ],
+    "list": "entries",
+    "name": "name",
+    "score": "score",
+    "date": "date",
+    "detail": "difficulty",
+    "submitPath": "/api/scores"
+  },
+  "controls": [
+    {
+      "keys": "Mouse / touch",
+      "action": "Pick a tile, tap an open end to play it"
+    },
+    {
+      "keys": "Arrows",
+      "action": "Choose a tile and an end"
+    },
+    {
+      "keys": "Space / Enter",
+      "action": "Place the tile"
+    },
+    {
+      "keys": "D",
+      "action": "Draw from the boneyard"
+    },
+    {
+      "keys": "P",
+      "action": "Pass"
+    },
+    {
+      "keys": "V",
+      "action": "Toggle 2D / 3D view"
+    },
+    {
+      "keys": "Esc",
+      "action": "Pause menu"
+    }
+  ],
+  "keys": {
+    "up": "ArrowUp",
+    "down": "ArrowDown",
+    "left": "ArrowLeft",
+    "right": "ArrowRight",
+    "a": "Space",
+    "b": "KeyD",
+    "x": "KeyP",
+    "y": "KeyV",
+    "start": "Enter",
+    "select": "Escape"
+  },
+  "source": {
+    "repo": "https://github.com/rom/DominoesCaliente",
+    "build": "make build",
+    "install": [
+      "bin/dominoes:dominoes"
+    ]
+  }
+}

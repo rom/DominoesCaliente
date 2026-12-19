@@ -1,0 +1,33 @@
+## <summary>Dominoes Caliente game server.</summary>
+
+########################################
+## <summary>
+##	Read the Dominoes Caliente configuration.
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`dominoes_read_config',`
+	gen_require(`
+		type dominoes_etc_t;
+	')
+	read_files_pattern($1, dominoes_etc_t, dominoes_etc_t)
+')
+
+########################################
+## <summary>
+##	Write ACME challenge files into the Dominoes Caliente webroot
+##	(for certbot/lego in webroot mode).
+## </summary>
+## <param name="domain">
+##	<summary>Domain allowed access.</summary>
+## </param>
+#
+interface(`dominoes_manage_acme',`
+	gen_require(`
+		type dominoes_acme_t;
+	')
+	manage_files_pattern($1, dominoes_acme_t, dominoes_acme_t)
+	manage_dirs_pattern($1, dominoes_acme_t, dominoes_acme_t)
+')

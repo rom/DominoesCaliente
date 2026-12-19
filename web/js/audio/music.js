@@ -86,6 +86,15 @@ function adsr(param, t, peak, attack, decayTau, sustain, dur, release) {
   return t + hold + release * 6;
 }
 
+/**
+ * Filter sweep from its current value to `to` over `sec`. A finite ramp (not
+ * setTargetAtTime) so the filter turns static, and cheap, when it ends.
+ */
+function sweepTo(param, t, to, sec) {
+  param.setValueAtTime(param.value, t);
+  param.exponentialRampToValueAtTime(to, t + sec);
+}
+
 function osc(v, type, freq, detune = 0) {
   const o = v.ctx.createOscillator();
   if (typeof type === 'string') o.type = type;
@@ -132,7 +141,8 @@ function vibrato(v, oscs, t, end, rate, cents, delay) {
 // Harmonic tables for PeriodicWave timbres (index 1 = fundamental).
 const harm = (n, f) => Array.from({ length: n + 1 }, (_, i) => (i ? f(i) : 0));
 const WAVES = {
-  piano: harm(16, (n) => Math.pow(n, -1.35) * (n % 7 === 0 ? 0.3 : 1)),
+  pianoBody: harm(10, (n) => Math.pow(n, -2.2)),
+  pianoBright: harm(18, (n) => (n < 2 ? 0 : Math.pow(n, -1.1) * (n % 7 === 0 ? 0.3 : 1))),
   nylon: harm(14, (n) => Math.abs(Math.sin(n * Math.PI * 0.18)) / Math.pow(n, 1.1)),
   steel: harm(20, (n) => Math.abs(Math.sin(n * Math.PI * 0.12)) / n),
   reed: harm(16, (n) => (n % 2 ? 1 : 0.55) / n),
@@ -368,28 +378,143 @@ export const DRUMS = {
   },
 };
 
+
+// ---------------------------------------------------------------------------
+// Percussion sample cache
+// ---------------------------------------------------------------------------
+//
+// Synthesising every drum stroke live costs a handful of nodes per hit. When
+// music starts, each stroke above is rendered once (two variants) into a
+// buffer with an OfflineAudioContext; afterwards a hit is a single buffer
+// source, re-tuned with playbackRate. Until the cache is ready the live
+// voices are used.
+
+const KIT_TUNE = { conga: 220, bongo: 540, bell: 580, timbal: 400 };
+const KIT_TRACK = {
+  tune: KIT_TUNE, stepDur: 0.075, chordNow: { root: 5, pcs: [5, 9, 0] }, def: {},
+};
+const KIT_STROKES = {
+  conga: 'obsht', bongo: 'hol', bell: 'oc', clave: 'x', guiro: 'ls', guira: 'ls', maracas: 'm',
+  shaker: 's', timbales: 'hlrbc', kick: 'k', snare: 'sx', rim: 'x', clap: 'x', palmas: 'xm',
+  hat: 'co', cajon: 'bsg', tambora: 'bsr', taiko: 'tT', timpani: 't', crash: 'x',
+};
+const KIT_LONG = new Set(['timpani', 'crash', 'taiko']);
+const KIT_VARIANTS = 2;
+const TIMPANI_BASE = 41; // KIT_TRACK's chord root F → F2
+const kit = { rate: 0, buffers: null, promise: null };
+
+/** Render the percussion kit for the context's sample rate (once). */
+function ensureKit(ctx) {
+  if (kit.rate === ctx.sampleRate && kit.promise) return kit.promise;
+  const OAC = globalThis.OfflineAudioContext;
+  if (!OAC) return Promise.resolve();
+  kit.rate = ctx.sampleRate;
+  kit.buffers = null;
+  const slots = [];
+  let at = 0.005;
+  for (const [inst, strokes] of Object.entries(KIT_STROKES)) {
+    for (const c of strokes) {
+      const long = KIT_LONG.has(inst);
+      for (let k = 0; k < (long ? 1 : KIT_VARIANTS); k++) { // ~8 MB in total
+        const len = long ? 2 : 0.45;
+        slots.push({ inst, c, at, len });
+        at += len;
+      }
+    }
+  }
+  const off = new OAC(1, Math.ceil(at * ctx.sampleRate), ctx.sampleRate);
+  const dest = off.createGain();
+  dest.connect(off.destination);
+  for (const sl of slots) {
+    // taiko: upper case is the big accented drum (velocity > 0.85 in DRUMS.taiko)
+    const vel = sl.inst === 'taiko' && sl.c === 't' ? 0.8 : 1;
+    DRUMS[sl.inst](dest, sl.at, sl.c === 'T' ? 't' : sl.c, vel, KIT_TRACK);
+  }
+  kit.promise = off.startRendering().then((rendered) => {
+    const data = rendered.getChannelData(0);
+    const map = new Map();
+    for (const sl of slots) {
+      const i0 = Math.floor(sl.at * ctx.sampleRate);
+      const n = Math.floor(sl.len * ctx.sampleRate) - 8;
+      const b = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = b.getChannelData(0);
+      d.set(data.subarray(i0, i0 + n));
+      const fade = Math.min(n, 512); // tidy tail
+      for (let i = 0; i < fade; i++) d[n - 1 - i] *= i / fade;
+      const key = `${sl.inst}:${sl.c}`;
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(b);
+    }
+    if (kit.rate === ctx.sampleRate) kit.buffers = map;
+  }, () => {});
+  return kit.promise;
+}
+
+/** Sample playback rate that re-tunes a cached stroke for this track. */
+function kitRate(inst, c, tr) {
+  switch (inst) {
+    case 'conga': return tr.tune.conga / KIT_TUNE.conga;
+    case 'bongo': return tr.tune.bongo / KIT_TUNE.bongo;
+    case 'bell': return tr.tune.bell / KIT_TUNE.bell;
+    case 'timbales':
+      if (c === 'b') return tr.tune.bell / KIT_TUNE.bell;
+      return c === 'c' ? 1 : tr.tune.timbal / KIT_TUNE.timbal;
+    case 'timpani': {
+      const pc = c === 'f' ? tr.chordNow.root + 7 : tr.chordNow.root;
+      return Math.pow(2, (41 + mod12(pc - 5) - TIMPANI_BASE) / 12);
+    }
+    default: return 1;
+  }
+}
+
+/** Play a percussion stroke from the cache; false if it is not cached yet. */
+function playKit(dest, t, inst, c, vel, tr) {
+  if (!kit.buffers) return false;
+  let key = `${inst}:${c === 'f' && inst === 'timpani' ? 't' : c}`;
+  let gain = vel;
+  if (inst === 'taiko') {
+    key = vel > 0.85 ? 'taiko:T' : 'taiko:t';
+    gain = vel > 0.85 ? vel : vel / 0.8;
+  }
+  const variants = kit.buffers.get(key);
+  if (!variants) return false;
+  const ctx = dest.context;
+  const src = ctx.createBufferSource();
+  src.buffer = variants[Math.floor(Math.random() * variants.length)];
+  src.playbackRate.value = kitRate(inst, c, tr) * (1 + (Math.random() - 0.5) * 0.02);
+  const g = ctx.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(dest);
+  src.onended = () => {
+    src.disconnect();
+    g.disconnect();
+  };
+  src.start(t);
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Pitched instruments. Signature: (dest, time, midi, velocity, durSec)
 // ---------------------------------------------------------------------------
 
 export const INSTRUMENTS = {
+  /** Piano: a mellow body plus upper partials that die away faster (no filter). */
   piano(d, t, m, vel, dur) {
     const v = voice(d);
     const f = mtof(m);
-    const lp = filter(v, 'lowpass', Math.min(16000, f * 12), 0.5);
-    lp.frequency.setTargetAtTime(Math.max(600, f * 2.5), t, 0.18 + 0.2 * vel);
-    const a = osc(v, wave('piano'), f, -3);
-    const b = osc(v, wave('piano'), f, 3.5);
-    a.connect(lp);
-    b.connect(lp);
-    lp.connect(v.out);
+    const body = osc(v, wave('pianoBody'), f, -2.5);
+    const hi = osc(v, wave('pianoBright'), f, 3);
+    const hg = gainNode(v, 0);
+    pluck(hg.gain, t, 0.5 + 0.7 * vel, 0.002, 0.08 + 0.18 * vel);
+    body.connect(v.out);
+    hi.connect(hg).connect(v.out);
     const tau = clamp(1.6 - (m - 40) * 0.025, 0.35, 1.6);
     const g = v.out.gain;
-    pluck(g, t, vel * 0.32, 0.003, tau);
+    pluck(g, t, vel * 0.25, 0.003, tau);
     g.setTargetAtTime(0, t + dur, 0.07); // damper
     const end = t + Math.min(dur + 0.45, 0.003 + tau * 6);
-    v.src(a, t, end);
-    v.src(b, t, end);
+    v.src(body, t, end);
+    v.src(hi, t, end);
     v.done();
   },
   rhodes(d, t, m, vel, dur) {
@@ -448,7 +573,7 @@ export const INSTRUMENTS = {
     const v = voice(d);
     const f = mtof(m);
     const lp = filter(v, 'lowpass', Math.min(9000, f * 14), 0.6);
-    lp.frequency.setTargetAtTime(Math.max(700, f * 3), t, 0.12);
+    sweepTo(lp.frequency, t, Math.max(700, f * 3), 0.35);
     const o = osc(v, wave('nylon'), f, (Math.random() - 0.5) * 6);
     o.connect(lp).connect(v.out);
     const tau = clamp(1.1 - (m - 45) * 0.012, 0.35, 1.1);
@@ -462,7 +587,7 @@ export const INSTRUMENTS = {
     const v = voice(d);
     const f = mtof(m);
     const lp = filter(v, 'lowpass', Math.min(10000, f * 16), 0.8);
-    lp.frequency.setTargetAtTime(Math.max(1500, f * 4), t, 0.1);
+    sweepTo(lp.frequency, t, Math.max(1500, f * 4), 0.3);
     const a = osc(v, wave('steel'), f, -4);
     const b = osc(v, wave('steel'), f * 2, 5); // octave course
     const bg = gainNode(v, 0.45);
@@ -481,11 +606,11 @@ export const INSTRUMENTS = {
   bass(d, t, m, vel, dur) {
     const v = voice(d);
     const f = mtof(m);
-    const lp = filter(v, 'lowpass', 1500, 0.9);
-    lp.frequency.setTargetAtTime(420, t, 0.09);
+    const lp = filter(v, 'lowpass', 1800, 0.9);
+    sweepTo(lp.frequency, t, 650, 0.25);
     const o = osc(v, wave('bass'), f);
     o.connect(lp).connect(v.out);
-    const end = adsr(v.out.gain, t, vel * 0.85, 0.006, 0.5, 0.5, dur, 0.05);
+    const end = adsr(v.out.gain, t, vel * 0.34, 0.006, 0.5, 0.5, dur, 0.05);
     v.src(o, t, end);
     v.done();
   },
@@ -500,7 +625,7 @@ export const INSTRUMENTS = {
     ws.curve = softClipCurve();
     const pre = gainNode(v, 1.6);
     o.connect(pre).connect(ws).connect(v.out);
-    const end = adsr(v.out.gain, t, vel * 0.55, 0.004, 0.4, 0.6, dur, 0.06);
+    const end = adsr(v.out.gain, t, vel * 0.22, 0.004, 0.4, 0.6, dur, 0.06);
     v.src(o, t, end);
     v.done();
   },
@@ -508,7 +633,7 @@ export const INSTRUMENTS = {
     const v = voice(d);
     const f = mtof(m);
     const lp = filter(v, 'lowpass', 2400, 5);
-    lp.frequency.setTargetAtTime(380, t, 0.06);
+    sweepTo(lp.frequency, t, 380, 0.18);
     const o = osc(v, 'sawtooth', f);
     const s = osc(v, 'sine', f / 2);
     const sg = gainNode(v, 0.6);
@@ -529,7 +654,7 @@ export const INSTRUMENTS = {
     const v = voice(d);
     const f = mtof(m);
     const lp = filter(v, 'lowpass', 600, 1.5);
-    lp.frequency.setTargetAtTime(900 + 1600 * vel, t, 0.03);
+    sweepTo(lp.frequency, t, 900 + 1600 * vel, 0.08);
     const a = osc(v, 'sawtooth', f, -5);
     const b = osc(v, 'square', f, 6);
     const bg = gainNode(v, 0.4);
@@ -588,7 +713,7 @@ export const INSTRUMENTS = {
     const v = voice(d);
     const f = mtof(m);
     const lp = filter(v, 'lowpass', 6500, 3);
-    lp.frequency.setTargetAtTime(Math.max(500, f * 1.5), t, 0.09);
+    sweepTo(lp.frequency, t, Math.max(500, f * 1.5), 0.25);
     const a = osc(v, 'sawtooth', f, -7);
     const b = osc(v, 'square', f, 7);
     const bg = gainNode(v, 0.5);
@@ -596,7 +721,7 @@ export const INSTRUMENTS = {
     b.connect(bg).connect(lp);
     lp.connect(v.out);
     const g = v.out.gain;
-    pluck(g, t, vel * 0.16, 0.002, 0.28);
+    pluck(g, t, vel * 0.34, 0.002, 0.28);
     g.setTargetAtTime(0, t + dur, 0.06);
     const end = t + Math.min(dur + 0.4, 1.8);
     v.src(a, t, end);
@@ -610,7 +735,7 @@ export const INSTRUMENTS = {
     const oscs = [-12, 0, 11].map((c) => osc(v, 'sawtooth', f, c));
     oscs.forEach((o) => o.connect(lp));
     lp.connect(v.out);
-    const end = adsr(v.out.gain, t, vel * 0.07, 0.45, 1, 1, dur, 0.5);
+    const end = adsr(v.out.gain, t, vel * 0.09, 0.45, 1, 1, dur, 0.5);
     oscs.forEach((o) => v.src(o, t, end));
     v.done();
   },
@@ -632,27 +757,36 @@ export const INSTRUMENTS = {
 };
 
 /** Brass voice: two detuned saws, a "bwah" filter envelope and a lip scoop. */
+/**
+ * Brass voice: sawtooth through a low-pass with a lip "scoop" into the pitch.
+ * Long notes get a second detuned saw, a "bwah" filter envelope and vibrato;
+ * short section stabs use a static filter, which is far cheaper.
+ */
 function brass(d, t, m, vel, dur, bright) {
   const v = voice(d);
   const f = mtof(m);
-  const lp = filter(v, 'lowpass', 350, 1.2);
+  const long = dur > 0.3;
   const peak = (900 + 3200 * vel) * bright;
-  lp.frequency.setValueAtTime(350, t);
-  lp.frequency.linearRampToValueAtTime(peak, t + 0.035);
-  lp.frequency.setTargetAtTime(peak * 0.6, t + 0.035, 0.12);
-  lp.frequency.setTargetAtTime(350, t + dur, 0.05);
-  const a = osc(v, 'sawtooth', f, -7);
-  const b = osc(v, 'sawtooth', f, 7);
-  [a, b].forEach((o) => {
+  const lp = filter(v, 'lowpass', peak * 0.7, 1.1);
+  if (long) {
+    // finite ramps: once they end the filter is static (cheap) again
+    const fp = lp.frequency;
+    fp.setValueAtTime(350, t);
+    fp.linearRampToValueAtTime(peak, t + 0.035);
+    fp.exponentialRampToValueAtTime(peak * 0.6, t + 0.3);
+    fp.setValueAtTime(peak * 0.6, t + dur);
+    fp.exponentialRampToValueAtTime(350, t + dur + 0.12);
+  }
+  const oscs = long ? [osc(v, 'sawtooth', f, -7), osc(v, 'sawtooth', f, 7)] : [osc(v, 'sawtooth', f)];
+  oscs.forEach((o) => {
     o.detune.setValueAtTime(o.detune.value - 45, t);
     o.detune.linearRampToValueAtTime(o.detune.value, t + 0.045);
     o.connect(lp);
   });
   lp.connect(v.out);
-  const end = adsr(v.out.gain, t, vel * 0.16, 0.018, 0.2, 0.75, dur, 0.06);
-  if (dur > 0.4) vibrato(v, [a, b], t, end, 5.6, 13, 0.22);
-  v.src(a, t, end);
-  v.src(b, t, end);
+  const end = adsr(v.out.gain, t, vel * (long ? 0.2 : 0.3), 0.018, 0.2, 0.75, dur, 0.06);
+  if (dur > 0.4) vibrato(v, oscs, t, end, 5.6, 13, 0.22);
+  oscs.forEach((o) => v.src(o, t, end));
   v.done();
 }
 
@@ -867,7 +1001,7 @@ const FANFARE = pat('X.X. X... L--- ---- | X.X. X... L--- ----');
 // 'pad'|'lead'), inst, pats (variants, alternated per pass), fill (16-step
 // pattern used in the last bar of a section), in (section types: i A B C),
 // min (intensity needed), vol, pan, clave (rotate for 2-3), lo/hi (range),
-// once (only the first cycle of a section).
+// once (only the first bar of a section), voices (pad chord size).
 
 const part = (kind, inst, o = {}) => ({ kind, inst, in: 'iABC', min: 0, vol: 0.5, pan: 0, ...o });
 
@@ -977,11 +1111,11 @@ const STYLES = {
     },
     leads: ['nylon', 'violin', 'flute'],
     parts: [
-      part('drum', 'bongo', { pats: [pat('h.l. h.lh h.l. o.l.')], vol: 0.35, pan: -0.3 }),
-      part('drum', 'maracas', { pats: [pat('Mmm. Mmm. Mmm. Mmm.')], vol: 0.28, pan: 0.4 }),
+      part('drum', 'bongo', { pats: [pat('h.l. h.lh h.l. o.l.')], vol: 0.55, pan: -0.3 }),
+      part('drum', 'maracas', { pats: [pat('Mmm. Mmm. Mmm. Mmm.')], vol: 0.45, pan: 0.4 }),
       { ...CLAVE, min: 0.5, vol: 0.2 },
       part('bass', 'bass', { pats: [pat('R... .... F... ....'), pat('R... ..R. F... ..A.')], vol: 0.7 }),
-      part('arp', 'nylon', { pats: [pat('b.2. 3.4. f.2. 3.4.')], lo: 55, hi: 74, ring: 4, vol: 0.7, pan: 0.15 }),
+      part('arp', 'nylon', { pats: [pat('b.2. 3.4. f.2. 3.4.')], lo: 55, hi: 74, ring: 4, vol: 0.45, pan: 0.15 }),
       part('pad', 'strings', { in: 'BC', min: 0.3, lo: 60, hi: 76, vol: 0.45 }),
       { ...LEAD, in: 'AC' }],
   },
@@ -1029,7 +1163,7 @@ const STYLES = {
     },
     leads: ['pluck', 'marimba', 'piano'],
     parts: [
-      part('drum', 'kick', { pats: [pat('K... K... K... K...')], in: 'ABC', vol: 0.75 }),
+      part('drum', 'kick', { pats: [pat('K... K... K... K...')], in: 'ABC', vol: 0.6 }),
       part('drum', 'clap', { pats: [pat('.... X... .... X...')], in: 'ABC', vol: 0.4 }),
       part('drum', 'hat', { pats: [pat('..o. ..o. ..o. ..o.'), pat('c.oc c.oc c.oc c.oc')], vol: 0.4, pan: 0.2 }),
       part('drum', 'shaker', { pats: [pat('sSss sSss sSss sSss')], min: 0.3, vol: 0.3, pan: -0.35 }),
@@ -1050,9 +1184,9 @@ const STYLES = {
     },
     leads: ['nylon', 'violin', 'flute'],
     parts: [
-      part('strum', 'nylon', { pats: [pat('D..U x.D. .UD. x.U.'), pat('D..U x.DU .UD. x.UU')], lo: 52, hi: 71, vol: 0.62 }),
-      part('drum', 'cajon', { pats: [pat('b... s..g ..s. s.g.'), pat('b..g s..g .bs. s.gs')], fill: pat('b..s ..s. sss. ssbS'), vol: 0.6 }),
-      part('drum', 'palmas', { pats: [pat('.... X..m .m.. X...'), pat('.m.. X..m .m.m X...')], in: 'ABC', vol: 0.45, pan: -0.3 }),
+      part('strum', 'nylon', { pats: [pat('D..U x.D. .UD. x.U.'), pat('D..U x.DU .UD. x.UU')], lo: 52, hi: 71, vol: 0.36 }),
+      part('drum', 'cajon', { pats: [pat('b... s..g ..s. s.g.'), pat('b..g s..g .bs. s.gs')], fill: pat('b..s ..s. sss. ssbS'), vol: 0.85 }),
+      part('drum', 'palmas', { pats: [pat('.... X..m .m.. X...'), pat('.m.. X..m .m.m X...')], in: 'ABC', vol: 0.6, pan: -0.3 }),
       part('bass', 'bass', { pats: [pat('R... ..R. F... ..F.')], in: 'ABC', vol: 0.65 }),
       { ...LEAD, inst: null, in: 'AC' }],
   },
@@ -1100,7 +1234,7 @@ const STYLES = {
       part('drum', 'guira', { pats: [pat('L.s. s.ss L.s. s.ss')], vol: 0.42, pan: 0.4 }),
       part('drum', 'conga', { pats: [pat('h.o. h.o. h.o. s.o.')], in: 'BC', min: 0.3, vol: 0.4, pan: -0.25 }),
       part('bass', 'bass', { pats: [pat('R..R ..F. R..R ..F.')], vol: 0.7 }),
-      part('montuno', 'piano', { pats: [P.montuno2], lo: 62, hi: 79, vol: 0.5 }),
+      part('montuno', 'piano', { pats: [P.montuno2], lo: 62, hi: 79, vol: 0.42 }),
       { ...LEAD, in: 'AC' },
       { ...BRASS, inst: 'sax', in: 'BC', min: 0.2, lo: 64, hi: 77 }, CRASH],
   },
@@ -1127,10 +1261,10 @@ const STYLES = {
     },
     leads: ['trumpet', 'violin'],
     parts: [
-      part('drum', 'taiko', { pats: [pat('T... ..t. T... t.t.')], fill: pat('T..t ..T. TtTt TTTT'), vol: 0.75 }),
+      part('drum', 'taiko', { pats: [pat('T... ..t. T... t.t.')], fill: pat('T..t ..T. TtTt TTTT'), vol: 0.5 }),
       { ...CONGA, pats: [pat('h.t. S.t. h.S. O.O. | h.t. S.t. S.S. O.b.')] },
       { ...TIMB_BELL, in: 'ABC' }, { ...CLAVE, min: 0.4 },
-      part('drum', 'timpani', { pats: [pat('t... .... .... .... | f... .... t... ....')], in: 'BC', min: 0.3, vol: 0.55 }),
+      part('drum', 'timpani', { pats: [pat('t... .... .... .... | f... .... t... ....')], in: 'BC', min: 0.3, vol: 0.4 }),
       part('bass', 'bass', { pats: [pat('R.R. O.R. R.R. A.R.'), pat('R..R ..R. R..R ..A.')], vol: 0.75 }),
       { ...MONTUNO, lo: 55, hi: 72, in: 'ABC' },
       part('pad', 'strings', { in: 'AB', lo: 55, hi: 74, vol: 0.5 }),
@@ -1145,13 +1279,13 @@ const STYLES = {
     },
     leads: ['trumpet'],
     parts: [
-      part('drum', 'taiko', { pats: [pat('T..t ..t. T..t t.t.')], fill: pat('T..t ..T. TtTt TTTT'), vol: 0.8 }),
-      part('drum', 'timpani', { pats: [pat('t... .... f... .... | t... .... t.t. f...')], vol: 0.55 }),
+      part('drum', 'taiko', { pats: [pat('T..t ..t. T..t t.t.')], fill: pat('T..t ..T. TtTt TTTT'), vol: 0.5 }),
+      part('drum', 'timpani', { pats: [pat('t... .... f... .... | t... .... t.t. f...')], vol: 0.38 }),
       { ...CONGA, pats: [pat('h.t. S.t. h.S. O.O. | h.t. S.t. S.S. O.b.')] },
       { ...TIMB_BELL, in: 'ABC' }, CLAVE,
       part('bass', 'bass', { pats: [pat('R.R. O.R. R.R. A.R.')], vol: 0.75 }),
       { ...MONTUNO, lo: 55, hi: 72, in: 'ABC' },
-      part('pad', 'choir', { lo: 55, hi: 74, vol: 0.6 }),
+      part('pad', 'choir', { lo: 55, hi: 74, voices: 3, vol: 0.7 }),
       part('pad', 'strings', { in: 'BC', lo: 62, hi: 81, vol: 0.4 }),
       { ...BRASS, inst: 'brass', riffs: BOSS_RIFFS, in: 'iABC', min: 0, lo: 67, hi: 81 },
       { ...LEAD, in: 'AC' }, CRASH],
@@ -1487,7 +1621,7 @@ class Track {
     this.chordNow = sec.chords[(s >> 3) % sec.chords.length];
     for (const p of this.parts) {
       if (!p.in.includes(sec.type) || this.intensity < p.min) continue;
-      if (p.once && s >= 32) continue;
+      if (p.once && s >= 16) continue;
       switch (p.kind) {
         case 'drum': this.drum(p, s, lastBar, time); break;
         case 'bass': this.bass(p, s, time); break;
@@ -1526,7 +1660,7 @@ class Track {
     if (c === '.') return;
     const lc = c.toLowerCase();
     const [t, vel] = this.human(time, c !== lc);
-    DRUMS[p.inst](p.bus, t, lc, vel, this);
+    if (!playKit(p.bus, t, p.inst, lc, vel, this)) DRUMS[p.inst](p.bus, t, lc, vel, this);
   }
 
   /** Steps until the next onset in the part's pattern (for legato lengths). */
@@ -1642,7 +1776,7 @@ class Track {
     if (prevCh && prevCh.sym === ch.sym && s % 32 !== 0) return; // re-voice only on changes
     let len = 8;
     while (len < 32 && this.chordAhead(len).sym === ch.sym && s + len < sec.bars * 16) len += 8;
-    const v = voicing(ch, p.lo, p.hi, 4, p.prev);
+    const v = voicing(ch, p.lo, p.hi, p.voices || 4, p.prev);
     p.prev = v;
     v.forEach((m) => INSTRUMENTS[p.inst](p.bus, time, m, 0.8, len * this.stepDur));
   }
@@ -1765,6 +1899,7 @@ export function playMusic(spec = {}) {
   if (PLAYER.current && PLAYER.current.ctx !== ctx) PLAYER.current = null;
   const { id } = describeSpec(spec);
   if (PLAYER.current && PLAYER.current.def.id === id && PLAYER.current.stopAt === Infinity) return;
+  ensureKit(ctx);
   const def = buildDef(spec);
   const hadMusic = !!PLAYER.current;
   stopTrack(PLAYER.current, CROSSFADE);
@@ -1815,6 +1950,12 @@ export function currentTrackInfo() {
  */
 export function scheduleMusicUntil(until) {
   if (ctxOrNull()) pump(until);
+}
+
+/** Resolves when the percussion sample cache is ready (tests, offline renders). */
+export function musicReady() {
+  const ctx = ctxOrNull();
+  return ctx ? ensureKit(ctx) : Promise.resolve();
 }
 
 /** Track metadata without playing it (for level select screens, tests). */

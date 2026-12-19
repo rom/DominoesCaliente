@@ -89,7 +89,7 @@ export default {
   },
 
   bake(g, env, st) {
-    const { W, H, s, rng } = env;
+    const { W, s, rng } = env;
     const { hy, shore, sun } = st;
     g.fillStyle = linear(g, 0, 0, 0, hy, [[0, '#2f7fd0'], [0.55, '#7fc1ea'], [0.88, '#cfe9f2'], [1, '#fbe9cc']]);
     g.fillRect(0, 0, W, hy + 1);
@@ -380,8 +380,7 @@ function drawDeck(g, env, st) {
     const x0 = cx + i * plank;
     const x1 = cx + (x0 - cx) * k;
     const x0b = cx + (x0 + plank - cx), x1b = cx + (x0b - cx) * k;
-    if (Math.max(x0, x1) < -plank * k && Math.max(x0b, x1b) < 0) continue;
-    if (Math.min(x0, x1) > W + plank * k) continue;
+    if (Math.max(x0, x1, x0b, x1b) < 0 || Math.min(x0, x1, x0b, x1b) > W) continue;
     const c = mix('#c98a52', '#9a5e34', rng());
     g.fillStyle = linear(g, 0, y0 + 14 * s, 0, H, [[0, lighten(c, 0.05)], [1, darken(c, 0.15)]]);
     g.beginPath();

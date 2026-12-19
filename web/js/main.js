@@ -51,9 +51,12 @@ document.addEventListener('visibilitychange', () => {
   if (hidden) { a.suspend(); if (app.match && !app.match.demo && !app.match.paused) pauseMenu(); } else a.resume();
 });
 
+// repainting a venue's static layers takes tens of milliseconds: debounce
+let resizeTimer = 0;
 addEventListener('resize', () => {
-  resizeScene();
   if (app.board && app.boardVisible) app.board.resize();
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(resizeScene, 150);
 });
 
 onSetting((k) => { if (k === 'quality') resizeScene(); });

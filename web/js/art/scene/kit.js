@@ -111,7 +111,9 @@ export function drawSprite(g, sp, x, y, rot = 0, scale = 1, alpha = 1) {
 }
 
 export function roundRect(g, x, y, w, h, r) {
-  r = Math.min(r, w / 2, h / 2);
+  if (w < 0) { x += w; w = -w; }
+  if (h < 0) { y += h; h = -h; }
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
   g.beginPath();
   g.moveTo(x + r, y);
   g.arcTo(x + w, y, x + w, y + h, r);
@@ -249,13 +251,21 @@ export function applyGrain(g, x, y, w, h, alpha = 0.05, op = 'overlay') {
   g.restore();
 }
 
-/** Multiply-tint a whole layer (used for night / boss variants). */
-export function tintLayer(g, w, h, color, alpha = 1, op = 'multiply') {
+/**
+ * Multiply-tint a whole layer (night / boss variants). Transparent areas stay
+ * transparent: the layer's own alpha is re-applied after the multiply.
+ */
+export function tintLayer(g, w, h, color) {
+  const c = g.canvas;
+  const mask = makeCanvas(c.width, c.height);
+  mask.getContext('2d').drawImage(c, 0, 0);
   g.save();
-  g.globalCompositeOperation = op;
-  g.globalAlpha = alpha;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'multiply';
   g.fillStyle = css(color);
-  g.fillRect(0, 0, w, h);
+  g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = 'destination-in';
+  g.drawImage(mask, 0, 0);
   g.restore();
 }
 
@@ -533,7 +543,7 @@ export function ridge(g, x0, x1, baseY, amp, rng, fill, bottom, rough = 1) {
   // sum of a few octaves of smooth noise
   const oct = [rng.range(0, 99), rng.range(0, 99), rng.range(0, 99)];
   for (let x = x0; x <= x1 + step; x += step) {
-    const u = x / Math.max(1, amp * 6);
+    const u = x / Math.max(1, amp * 1.6);
     const n = Math.sin(u + oct[0]) * 0.55 + Math.sin(u * 2.3 + oct[1]) * 0.28 * rough + Math.sin(u * 5.7 + oct[2]) * 0.12 * rough;
     pts.push([x, baseY - amp * (0.55 + 0.45 * n)]);
   }
@@ -552,80 +562,103 @@ export function ridge(g, x0, x1, baseY, amp, rng, fill, bottom, rough = 1) {
 // ---------------------------------------------------------------------------
 
 /**
- * A small stylised person standing on (x, footY) of height h.
- * phase: walk cycle phase (radians), walk: 0 = standing, 1 = walking.
- * look: {body, legs, skin, hair, dress?, hat?, dir}
+ * A small stylised person standing on (x, footY) with total height h.
+ * phase: walk-cycle phase (radians); walk: 0 = standing, 1 = walking.
+ * look: {body, legs, skin, hair?, dress?, long?, hat?, dir}
  */
 export function drawPerson(g, x, footY, h, phase, walk, look) {
   const dir = look.dir ?? 1;
   const u = h / 10;
-  const bob = walk ? Math.abs(Math.sin(phase)) * u * 0.12 : 0;
-  const hipY = footY - u * 4.6 - bob;
-  const shY = footY - u * 7.9 - bob;
-  const sw = Math.sin(phase) * walk;
+  const bob = walk ? Math.abs(Math.cos(phase)) * u * 0.12 : 0;
+  const hipY = footY - u * 5 + bob;
+  const shY = footY - u * 8.3 + bob;
+  const headY = shY - u * 0.95;
   g.lineCap = 'round';
   g.lineJoin = 'round';
-  // legs
-  g.strokeStyle = css(look.legs);
-  g.lineWidth = u * 0.85;
-  for (const s of [1, -1]) {
-    const a = sw * 0.45 * s;
-    const kx = x + Math.sin(a) * u * 2.3, ky = hipY + Math.cos(a) * u * 2.3;
-    const back = Math.max(0, -s * Math.sin(phase)) * walk;
-    const fx = kx + Math.sin(a - back * 0.8) * u * 2.3 * dir, fy = Math.min(footY, ky + Math.cos(a - back * 0.8) * u * 2.3);
+  const leg = (side, col) => {
+    const ph = phase + (side > 0 ? 0 : Math.PI);
+    const th = Math.sin(ph) * 0.42 * walk; // thigh swing
+    const bend = Math.max(0, Math.cos(ph)) * 0.7 * walk; // knee flex during swing
+    const kx = x + Math.sin(th) * u * 2.5 * dir, ky = hipY + Math.cos(th) * u * 2.5;
+    const sa = th - bend;
+    const fx = kx + Math.sin(sa) * u * 2.5 * dir, fy = Math.min(footY, ky + Math.cos(sa) * u * 2.5);
+    g.strokeStyle = css(col);
+    g.lineWidth = u * 0.62;
     g.beginPath();
     g.moveTo(x, hipY);
     g.lineTo(kx, ky);
     g.lineTo(fx, fy);
     g.stroke();
-  }
-  // back arm
-  g.strokeStyle = css(darken(look.body, 0.25));
-  g.lineWidth = u * 0.7;
-  g.beginPath();
-  g.moveTo(x, shY + u * 0.3);
-  g.lineTo(x - sw * u * 1.4, shY + u * 3.2);
-  g.stroke();
-  // torso / dress
+    g.fillStyle = css(darken(col, 0.5));
+    g.beginPath();
+    g.ellipse(fx + dir * u * 0.3, fy - u * 0.1, u * 0.45, u * 0.2, 0, 0, Math.PI * 2);
+    g.fill();
+  };
+  const arm = (side, col) => {
+    const sw = -Math.sin(phase + (side > 0 ? 0 : Math.PI)) * 0.45 * walk;
+    const ex = x + Math.sin(sw) * u * 1.6 * dir + side * u * 0.15, ey = shY + u * 0.25 + Math.cos(sw) * u * 1.6;
+    const hx = ex + Math.sin(sw * 1.4) * u * 1.5 * dir, hy = ey + Math.cos(sw * 1.4) * u * 1.5;
+    g.strokeStyle = css(col);
+    g.lineWidth = u * 0.5;
+    g.beginPath();
+    g.moveTo(x + side * u * 0.15, shY + u * 0.25);
+    g.lineTo(ex, ey);
+    g.lineTo(hx, hy);
+    g.stroke();
+    g.fillStyle = css(look.skin);
+    g.beginPath();
+    g.arc(hx, hy, u * 0.26, 0, Math.PI * 2);
+    g.fill();
+  };
+  // far limbs slightly darker
+  leg(-1, darken(look.legs, 0.2));
+  arm(-1, darken(look.body, 0.25));
+  leg(1, look.legs);
+  // torso or dress
   g.fillStyle = css(look.body);
   g.beginPath();
   if (look.dress) {
-    g.moveTo(x - u * 0.9, shY);
-    g.lineTo(x + u * 0.9, shY);
-    g.lineTo(x + u * 1.9 + sw * u * 0.3, hipY + u * 1.9);
-    g.lineTo(x - u * 1.9 + sw * u * 0.3, hipY + u * 1.9);
+    const fl = Math.sin(phase) * u * 0.25 * walk;
+    g.moveTo(x - u * 0.75, shY);
+    g.lineTo(x + u * 0.75, shY);
+    g.lineTo(x + u * 0.55, hipY - u * 0.6);
+    g.quadraticCurveTo(x + u * 1.2 + fl, hipY + u * 1.2, x + u * 1.35 + fl, hipY + u * 2.3);
+    g.lineTo(x - u * 1.35 + fl, hipY + u * 2.3);
+    g.quadraticCurveTo(x - u * 1.2 + fl, hipY + u * 1.2, x - u * 0.55, hipY - u * 0.6);
   } else {
-    g.moveTo(x - u * 1.05, shY);
-    g.lineTo(x + u * 1.05, shY);
-    g.lineTo(x + u * 0.85, hipY + u * 0.2);
-    g.lineTo(x - u * 0.85, hipY + u * 0.2);
+    g.moveTo(x - u * 0.85, shY);
+    g.quadraticCurveTo(x, shY - u * 0.25, x + u * 0.85, shY);
+    g.lineTo(x + u * 0.7, hipY + u * 0.25);
+    g.lineTo(x - u * 0.7, hipY + u * 0.25);
   }
   g.closePath();
   g.fill();
-  // front arm
-  g.strokeStyle = css(look.body);
-  g.beginPath();
-  g.moveTo(x, shY + u * 0.3);
-  g.lineTo(x + sw * u * 1.4, shY + u * 3.2);
-  g.stroke();
-  // head
+  arm(1, look.body);
+  // neck + head
   g.fillStyle = css(look.skin);
+  g.fillRect(x - u * 0.2, shY - u * 0.5, u * 0.4, u * 0.6);
   g.beginPath();
-  g.arc(x + dir * u * 0.1, shY - u * 1.05, u * 0.85, 0, Math.PI * 2);
+  g.ellipse(x + dir * u * 0.08, headY, u * 0.56, u * 0.66, 0, 0, Math.PI * 2);
   g.fill();
   if (look.hair) {
     g.fillStyle = css(look.hair);
     g.beginPath();
-    g.arc(x - dir * u * 0.05, shY - u * 1.25, u * 0.82, Math.PI * 0.95, Math.PI * 2.05);
+    g.ellipse(x - dir * u * 0.04, headY - u * 0.2, u * 0.58, u * 0.5, 0, Math.PI * 0.9, Math.PI * 2.1);
     g.fill();
-    if (look.long) g.fillRect(x - dir * u * 0.8, shY - u * 1.3, u * 0.75, u * 1.7);
+    if (look.long) {
+      g.beginPath();
+      g.ellipse(x - dir * u * 0.35, headY + u * 0.35, u * 0.38, u * 0.85, dir * 0.15, 0, Math.PI * 2);
+      g.fill();
+    }
   }
   if (look.hat) {
     g.fillStyle = css(look.hat);
     g.beginPath();
-    g.ellipse(x, shY - u * 1.55, u * 1.5, u * 0.3, 0, 0, Math.PI * 2);
+    g.ellipse(x, headY - u * 0.45, u * 1.05, u * 0.2, 0, 0, Math.PI * 2);
     g.fill();
-    g.fillRect(x - u * 0.75, shY - u * 2.35, u * 1.5, u * 0.85);
+    g.beginPath();
+    g.ellipse(x, headY - u * 0.65, u * 0.55, u * 0.4, 0, Math.PI, 0);
+    g.fill();
   }
 }
 
@@ -690,4 +723,109 @@ export function drawBird(g, x, y, size, phase, color, dir = 1) {
 export function makeVignette(g, w, h, strength, color = '#000000') {
   const r = Math.hypot(w, h) / 2;
   return radial(g, w / 2, h * 0.48, r * 0.45, r * 1.05, [[0, color, 0], [0.6, color, strength * 0.45], [1, color, strength]]);
+}
+
+/**
+ * Iterate floor tiles of a one-point-perspective ground plane. ey is the eye
+ * level (vanishing line), y0 the screen row of the far edge, tile the tile
+ * size in px at the far edge. cb(quad, col, row) gets 4 [x,y] corners.
+ */
+export function floorQuads(W, H, cx, ey, y0, tile, cb) {
+  const Zf = 10;
+  const f = (y0 - ey) * Zf;
+  const Tw = tile / (y0 - ey);
+  const Zmin = f / (H - ey + 1);
+  const xr = ((W / 2) * Zf) / f + Tw; // widest at the far row
+  const proj = (X, Z) => [cx + (f * X) / Z, ey + f / Z];
+  let row = 0;
+  for (let Z = Zf; Z > Zmin - Tw; Z -= Tw, row++) {
+    const Z1 = Math.max(Zmin * 0.9, Z - Tw);
+    let col = Math.floor(-xr / Tw);
+    for (let X = col * Tw; X < xr; X += Tw, col++) cb([proj(X, Z), proj(X + Tw, Z), proj(X + Tw, Z1), proj(X, Z1)], col, row);
+  }
+}
+
+export function fillQuad(g, q) {
+  g.beginPath();
+  g.moveTo(q[0][0], q[0][1]);
+  g.lineTo(q[1][0], q[1][1]);
+  g.lineTo(q[2][0], q[2][1]);
+  g.lineTo(q[3][0], q[3][1]);
+  g.closePath();
+  g.fill();
+}
+
+/** Small bicycle with rider; wheels turn with phase. */
+export function drawCyclist(g, x, groundY, h, phase, look) {
+  const u = h / 10;
+  const dir = look.dir ?? 1;
+  const wr = u * 1.9;
+  g.save();
+  g.translate(x, groundY);
+  g.scale(dir, 1);
+  g.strokeStyle = css(look.frame);
+  g.lineWidth = u * 0.28;
+  g.lineCap = 'round';
+  const rx = -u * 2.6, fx = u * 2.6, wy = -wr;
+  for (const wx of [rx, fx]) {
+    g.beginPath();
+    g.arc(wx, wy, wr, 0, Math.PI * 2);
+    g.stroke();
+    for (let k = 0; k < 3; k++) {
+      const a = phase + (k / 3) * Math.PI;
+      g.beginPath();
+      g.moveTo(wx - Math.cos(a) * wr, wy - Math.sin(a) * wr);
+      g.lineTo(wx + Math.cos(a) * wr, wy + Math.sin(a) * wr);
+      g.stroke();
+    }
+  }
+  const bx = -u * 0.4, by = wy; // bottom bracket
+  const sx = -u * 1.1, sy = -u * 4.6; // seat
+  const hx = u * 1.9, hy = -u * 5;
+  g.beginPath();
+  g.moveTo(rx, wy);
+  g.lineTo(bx, by);
+  g.lineTo(sx, sy);
+  g.lineTo(rx, wy);
+  g.moveTo(bx, by);
+  g.lineTo(hx - u * 0.3, hy + u * 0.6);
+  g.lineTo(sx, sy);
+  g.moveTo(fx, wy);
+  g.lineTo(hx, hy);
+  g.lineTo(hx - u * 0.6, hy - u * 0.2);
+  g.stroke();
+  // rider
+  g.strokeStyle = css(look.legs);
+  g.lineWidth = u * 0.7;
+  for (const k of [0, Math.PI]) {
+    const px = bx + Math.cos(phase + k) * u * 0.9, py = by + Math.sin(phase + k) * u * 0.9;
+    g.beginPath();
+    g.moveTo(sx, sy - u * 0.3);
+    g.lineTo((sx + px) / 2 + u * 0.9, (sy + py) / 2 - u * 0.4);
+    g.lineTo(px, py);
+    g.stroke();
+  }
+  g.strokeStyle = css(look.body);
+  g.lineWidth = u * 1.5;
+  g.beginPath();
+  g.moveTo(sx, sy - u * 0.6);
+  g.lineTo(sx + u * 1.2, sy - u * 3.4);
+  g.stroke();
+  g.lineWidth = u * 0.55;
+  g.beginPath();
+  g.moveTo(sx + u * 1.2, sy - u * 3);
+  g.lineTo(hx - u * 0.5, hy - u * 0.2);
+  g.stroke();
+  g.fillStyle = css(look.skin);
+  g.beginPath();
+  g.arc(sx + u * 1.6, sy - u * 4.4, u * 0.8, 0, Math.PI * 2);
+  g.fill();
+  if (look.hat) {
+    g.fillStyle = css(look.hat);
+    g.beginPath();
+    g.ellipse(sx + u * 1.6, sy - u * 4.95, u * 1.3, u * 0.28, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillRect(sx + u * 0.95, sy - u * 5.7, u * 1.3, u * 0.8);
+  }
+  g.restore();
 }

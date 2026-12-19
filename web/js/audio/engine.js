@@ -65,13 +65,13 @@ function buildGraph(ctx) {
   const sfxBus = g(volToGain(S.sfxVol));
   sfxBus.connect(master);
 
-  const ir = makeImpulse(ctx, 2.3, 2.6);
+  const ir = makeImpulse(ctx, 1.9, 2.6);
   const musicVerb = ctx.createConvolver();
   musicVerb.buffer = ir;
   const musicVerbIn = g(1);
   musicVerbIn.connect(musicVerb).connect(musicBus);
   const sfxVerb = ctx.createConvolver();
-  sfxVerb.buffer = makeImpulse(ctx, 1.4, 3.2);
+  sfxVerb.buffer = makeImpulse(ctx, 1.3, 3.2);
   const sfxVerbIn = g(1);
   sfxVerbIn.connect(sfxVerb).connect(sfxBus);
 
@@ -266,7 +266,7 @@ export function duckMusic(depth = 0.5, hold = 0.6, release = 0.8) {
  * nothing leaks.
  */
 export function voice(dest, gain = 0) {
-  const ctx = S.ctx;
+  const ctx = dest.context; // may be a helper OfflineAudioContext (sample cache)
   const out = ctx.createGain();
   out.gain.value = gain;
   out.connect(dest);

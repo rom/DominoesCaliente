@@ -41,8 +41,9 @@ function curls(R, cx, cy, rx, ry, n, r0, r1, hc, u, inner = 0) {
     const a = R() * Math.PI * 2, d = inner + Math.sqrt(R()) * (1 - inner);
     const x = cx + Math.cos(a) * rx * d, y = cy + Math.sin(a) * ry * d;
     const r = r0 + R() * (r1 - r0);
-    s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="url(#${u}curl)"/>`;
-    if (R() < 0.6) s += `<path d="M${f(x - r * 0.5)},${f(y - r * 0.1)}a${f(r * 0.55)},${f(r * 0.55)} 0 0 1 ${f(r * 0.9)},${f(-r * 0.2)}" stroke="${shade(hc, 0.35)}" stroke-width=".9" fill="none" opacity=".6"/>`;
+    s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="url(#${u}curl)" stroke="${shade(hc, -0.4)}" stroke-width=".8" stroke-opacity=".6"/>`;
+    // ringlet: a spiral-ish highlight arc inside each curl
+    s += `<path d="M${f(x - r * 0.55)},${f(y + r * 0.2)}a${f(r * 0.55)},${f(r * 0.5)} 0 1 1 ${f(r * 0.7)},${f(r * 0.35)}" stroke="${shade(hc, 0.45)}" stroke-width="${f(Math.max(0.8, r * 0.16))}" fill="none" opacity=".55" stroke-linecap="round"/>`;
   }
   return s;
 }
@@ -76,13 +77,13 @@ export function buildHair(t, g, col, u) {
     case 'flattop': {
       const flat = t.hair === 'flattop';
       const cap = flat
-        ? `M${HX - tw - 2},150C${HX - tw - 6},112,${HX - tw - 4},66,${HX - tw + 8},58L${HX + tw - 8},58C${HX + tw + 4},66,${HX + tw + 6},112,${HX + tw + 2},150L${HX + tw - 6},150C${HX + tw - 7},124,${HX + 30},102,${HX},101C${HX - 30},102,${HX - tw + 7},124,${HX - tw + 6},150Z`
+        ? `M${HX - tw - 2},150C${HX - tw - 6},112,${HX - tw - 4},76,${HX - tw + 8},70L${HX + tw - 8},70C${HX + tw + 4},76,${HX + tw + 6},112,${HX + tw + 2},150L${HX + tw - 6},150C${HX + tw - 7},124,${HX + 30},102,${HX},101C${HX - 30},102,${HX - tw + 7},124,${HX - tw + 6},150Z`
         : capPath(g, 6, 102, 148, 4);
       front += `<path d="${cap}" fill="${G}"/>`;
-      front += combStrands(R, g, 34, hd, 0.5, flat ? 60 : 74, 104, 1, 1);
-      front += combStrands(R, g, 26, hl, 0.45, flat ? 60 : 72, 104, 0.95, 0.8);
+      front += combStrands(R, g, 34, hd, 0.5, flat ? 72 : 74, 104, 1, 1);
+      front += combStrands(R, g, 26, hl, 0.45, flat ? 72 : 72, 104, 0.95, 0.8);
       if (!flat) front += `<path d="M${HX - 20},103Q${HX - 22},86,${HX - 14},70" stroke="${hd}" stroke-width="1.6" fill="none" opacity=".7"/>`;
-      front += sheen(flat ? `M${HX - 32},64L${HX + 10},64` : `M${HX - 36},90Q${HX - 18},70,${HX + 12},72`, 0.2);
+      front += sheen(flat ? `M${HX - 32},76L${HX + 10},76` : `M${HX - 36},90Q${HX - 18},70,${HX + 12},72`, 0.2);
       break;
     }
     case 'slick': {
@@ -110,16 +111,18 @@ export function buildHair(t, g, col, u) {
       break;
     }
     case 'curly': {
-      back += curls(R, HX, 98, tw + 14, 44, 46, 9, 14, hc, u);
-      front += `<path d="${capPath(g, 8, 104, 140, 6)}" fill="${G}"/>`;
-      front += curls(R, HX, 92, tw + 4, 26, 44, 7, 11, hc, u);
-      front += curls(R, HX, 104, tw - 6, 4, 12, 6, 9, hc, u);
+      back += `<ellipse cx="${HX}" cy="100" rx="${tw + 16}" ry="46" fill="${hd}"/>`;
+      back += curls(R, HX, 100, tw + 14, 44, 70, 6, 10, hc, u);
+      front += `<path d="${capPath(g, 8, 104, 140, 6)}" fill="${hd}"/>`;
+      front += curls(R, HX, 90, tw + 4, 26, 70, 5, 8.5, hc, u);
+      front += curls(R, HX, 104, tw - 4, 5, 16, 4.5, 7, hc, u);
+      for (const sd of [-1, 1]) front += curls(R, HX + sd * (tw + 3), 126, 7, 22, 9, 4.5, 6.5, hc, u);
       break;
     }
     case 'afro': {
       back += `<ellipse cx="${HX}" cy="104" rx="${tw + 40}" ry="76" fill="${hd}"/>`;
-      back += curls(R, HX, 104, tw + 38, 74, 110, 10, 16, hc, u, 0.3);
-      front += curls(R, HX, 98, tw + 2, 16, 20, 8, 12, hc, u);
+      back += curls(R, HX, 104, tw + 38, 74, 170, 7, 12, hc, u, 0.2);
+      front += curls(R, HX, 98, tw + 2, 16, 34, 6, 9, hc, u);
       break;
     }
     case 'bun': {
@@ -229,7 +232,7 @@ export function buildHat(t, g, col, u) {
       s += `<path d="M${HX - bw},${by + 2}C${HX - bw + 10},${by - 22},${HX + bw - 10},${by - 22},${HX + bw},${by + 2}Z" fill="${hd}"/>`;
       // crown with pinch
       s += `<path d="M${HX - 50},${by}C${HX - 54},${by - 30},${HX - 46},${by - 52},${HX - 24},${by - 54}C${HX - 10},${by - 46},${HX + 10},${by - 46},${HX + 24},${by - 54}C${HX + 46},${by - 52},${HX + 54},${by - 30},${HX + 50},${by}Z" fill="url(#${u}hatG)"/>`;
-      s += `<path d="M${HX - 16},${by - 48}C${HX - 6},${by - 38},${HX + 6},${by - 38},${HX + 16},${by - 48}" stroke="${hd}" stroke-width="2.2" fill="none" opacity=".6"/>`;
+      s += `<path d="M${HX - 16},${by - 48}C${HX - 6},${by - 38},${HX + 6},${by - 38},${HX + 16},${by - 48}" stroke="${hd}" stroke-width="1.6" fill="none" opacity=".35"/>`;
       s += `<path d="M${HX - 30},${by - 50}C${HX - 40},${by - 36},${HX - 42},${by - 18},${HX - 38},${by - 4}" stroke="${hl}" stroke-width="3" fill="none" opacity=".35" stroke-linecap="round"/>`;
       if (t.hat === 'panama') {
         let w = '';
@@ -334,4 +337,3 @@ export function buildEyewear(t, g, col, u) {
   }
 }
 
-export { mix };

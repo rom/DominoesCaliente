@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dominoes Caliente — character lab</title>
+<style>
+  html,body{margin:0;background:#2a1a12;color:#f6e7d0;font:14px system-ui,sans-serif}
+  #bar{padding:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#1a0f0a}
+  #stage{display:flex;flex-wrap:wrap;gap:10px;padding:10px}
+  .cell{position:relative;width:400px;height:500px;background:radial-gradient(circle at 50% 30%,#7a4a30,#2a1a12);border-radius:8px;overflow:hidden}
+  .cell .lbl{position:absolute;left:6px;bottom:4px;font-size:12px;opacity:.8;z-index:3}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,150px);gap:8px;padding:10px}
+  .grid figure{margin:0;background:radial-gradient(circle at 50% 35%,#8a5a3a,#2a1a12);border-radius:8px;text-align:center;font-size:11px}
+  #cine{position:relative;width:1280px;height:720px;background:#000;overflow:hidden}
+</style>
+<script type="module" src="./characters.js"></script>
+</head>
+<body>
+<div id="bar"></div>
+<div id="stage"></div>
+</body>
+</html>

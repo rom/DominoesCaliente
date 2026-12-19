@@ -81,7 +81,7 @@ export function createScene(id, canvas, opts = {}) {
     },
     /** Apply the night grade to a baked layer (lights drawn afterwards stay bright). */
     grade(lg) {
-      if (env.night) tintLayer(lg, env.W, env.H, tint, 1);
+      if (env.night) tintLayer(lg, env.W, env.H, tint);
     },
   };
 

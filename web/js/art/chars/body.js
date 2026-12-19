@@ -10,11 +10,11 @@ import { f, rng, shade, mix } from './util.js';
 import { HX } from './face.js';
 
 const BUILDS = {
-  slim: { sw: 84, ww: 66, nw: 18, r0: 15, r1: 13, fr0: 12.5, fr1: 9.5, hs: 0.92 },
-  average: { sw: 94, ww: 76, nw: 20.5, r0: 17, r1: 14.5, fr0: 14, fr1: 10.5, hs: 1 },
-  broad: { sw: 108, ww: 86, nw: 24, r0: 20.5, r1: 17, fr0: 16.5, fr1: 12, hs: 1.1 },
-  heavy: { sw: 104, ww: 100, nw: 24, r0: 20, r1: 17, fr0: 16, fr1: 12, hs: 1.08 },
-  curvy: { sw: 86, ww: 64, nw: 17, r0: 14.5, r1: 12.5, fr0: 12, fr1: 9, hs: 0.88 },
+  slim: { sw: 88, ww: 68, nw: 19, r0: 17.5, r1: 14.5, fr0: 14, fr1: 10.5, hs: 1.08 },
+  average: { sw: 98, ww: 78, nw: 21.5, r0: 19.5, r1: 16.5, fr0: 16, fr1: 12, hs: 1.16 },
+  broad: { sw: 112, ww: 88, nw: 25, r0: 23, r1: 19, fr0: 18.5, fr1: 13.5, hs: 1.26 },
+  heavy: { sw: 108, ww: 102, nw: 25, r0: 23, r1: 19, fr0: 18, fr1: 13.5, hs: 1.24 },
+  curvy: { sw: 88, ww: 66, nw: 18, r0: 16.5, r1: 14, fr0: 13.5, fr1: 10, hs: 1.04 },
 };
 
 export function bodyGeom(t) {
@@ -24,7 +24,8 @@ export function bodyGeom(t) {
   b.L1 = 102;
   b.L2 = 94;
   b.rest = [[150, 444], [252, 452]];
-  if (t.prop === 'fan') b.rest[1] = [262, 352];
+  b.stdRest = b.rest[1];
+  if (t.prop === 'fan') b.rest[1] = [262, 305];
   return b;
 }
 
@@ -59,7 +60,7 @@ export function buildOutfit(t, b, col, u) {
   const tp = torsoPath(b);
   const cloth = col.cloth, cd = shade(cloth, -0.3), cl = shade(cloth, 0.3);
   const fill = t.pattern && t.pattern !== 'plain' ? `url(#${u}pat)` : `url(#${u}cloth)`;
-  const shadeOver = `<path d="${tp}" fill="url(#${u}clothShade)"/>`;
+  const shadeOver = `<path d="${tp}" fill="url(#${u}clothShade)"/><path d="${tp}" fill="none" stroke="url(#${u}rim)" stroke-width="2.5"/>`;
   const folds = (n, op = 0.25) => {
     let d = '';
     for (let i = 0; i < n; i++) {
@@ -337,9 +338,10 @@ const PALM = 'M-9.5,-1C-12.5,6,-13,15,-10.5,22C-6,25.5,6,25.5,10.5,22C13,15,12.5
 /** A domino tile drawn upright, centred at 0,0. back=true shows the back. */
 export function tileMarkup(w, h, u, back, pips = [5, 3]) {
   if (back) {
-    return `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${w * 0.16}" fill="url(#${u}tileBack)" stroke="#2a0f08" stroke-width=".8"/>` +
-      `<rect x="${-w / 2 + 2}" y="${-h / 2 + 2}" width="${w - 4}" height="${h - 4}" rx="${w * 0.12}" fill="none" stroke="#e8c36a" stroke-width=".7" opacity=".8"/>` +
-      `<circle r="${w * 0.18}" fill="none" stroke="#e8c36a" stroke-width=".8" opacity=".9"/><circle r="${w * 0.06}" fill="#e8c36a"/>`;
+    return `<rect x="${-w / 2 + 2.5}" y="${-h / 2 + 1}" width="${w}" height="${h}" rx="${w * 0.18}" fill="#b9a888"/>` +
+      `<rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${w * 0.18}" fill="url(#${u}tileBack)" stroke="#8a7a62" stroke-width=".7"/>` +
+      `<rect x="${-w / 2 + 2}" y="${-h / 2 + 2}" width="${w - 4}" height="${h - 4}" rx="${w * 0.13}" fill="none" stroke="#fff" stroke-width=".8" opacity=".55"/>` +
+      `<circle r="${w * 0.2}" fill="none" stroke="#c0392b" stroke-width="1.1" opacity=".85"/><path d="M0,${-w * 0.12}l${w * 0.1},${w * 0.12}l${-w * 0.1},${w * 0.12}l${-w * 0.1},${-w * 0.12}Z" fill="#c0392b"/>`;
   }
   const P = {
     0: [], 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
@@ -484,4 +486,3 @@ export function tableProp(t, col, u) {
   return '';
 }
 
-export { mix };

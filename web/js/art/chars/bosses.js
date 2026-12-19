@@ -56,11 +56,15 @@ export function bossLayers(t, g, b, col, u) {
       // flaming aura: tongues of fire behind the body
       let fl = '';
       const R = rng(7);
-      for (let i = 0; i < 13; i++) {
-        const x = 30 + i * 28 + (R() - 0.5) * 10;
-        const h = 150 + R() * 140 - Math.abs(x - HX) * 0.35;
-        const w = 30 + R() * 16;
-        fl += `<g data-p="flame" data-i="${i}" transform="translate(${f(x)} 500)"><path d="M${-w},0C${-w},${f(-h * 0.4)},${f(-w * 0.2)},${f(-h * 0.6)},0,${f(-h)}C${f(w * 0.3)},${f(-h * 0.6)},${w},${f(-h * 0.4)},${w},0Z" fill="${url('flame')}"/></g>`;
+      for (let i = 0; i < 17; i++) {
+        const x = -20 + i * 27 + (R() - 0.5) * 10;
+        const h = 240 + R() * 120 + Math.abs(x - HX) * 0.5;
+        const w = 34 + R() * 18;
+        const tongue = (w, h) => `M${f(-w)},0C${f(-w)},${f(-h * 0.35)},${f(-w * 0.15)},${f(-h * 0.45)},${f(-w * 0.35)},${f(-h * 0.7)}` +
+          `C${f(-w * 0.45)},${f(-h * 0.85)},${f(-w * 0.05)},${f(-h * 0.9)},0,${f(-h)}C${f(w * 0.12)},${f(-h * 0.8)},${f(w * 0.6)},${f(-h * 0.7)},${f(w * 0.42)},${f(-h * 0.45)}` +
+          `C${f(w * 0.9)},${f(-h * 0.3)},${f(w)},${f(-h * 0.15)},${f(w)},0Z`;
+        fl += `<g data-p="flame" data-i="${i}" transform="translate(${f(x)} 500)"><path d="${tongue(w, h)}" fill="${url('flame')}"/>` +
+          `<path d="${tongue(w * 0.55, h * 0.62)}" fill="${url('flameCore')}"/></g>`;
       }
       L.aura = `<ellipse data-p="pulse" cx="${HX}" cy="250" rx="210" ry="230" fill="${url('halo')}"/>` + fl;
       // cape with gold trim and a high collar

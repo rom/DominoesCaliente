@@ -4,7 +4,7 @@
 // top = fountain water, lantern glow, sun rays, drifting petals & dust.
 
 import {
-  css, mix, lighten, darken, linear, radial, glow, makeSprite, drawSprite, archPath,
+  css, mix, lighten, darken, linear, radial, glow, makeCanvas, makeSprite, drawSprite, archPath,
   drawCloud, drawPalmCrown, drawFrond, drawTrunk, drawFoliage, drawBougainvillea, drawBird, roundRect,
 } from './kit.js';
 
@@ -70,12 +70,13 @@ export default {
       });
       return { sp, x: side < 0 ? -size * 0.05 : W + size * 0.05, y: -size * 0.1, side, ph: rng() * 6 };
     });
+    st.rays = env.quality > 0 && !env.night ? makeRays(env, st) : null;
     st.rng = rng;
     return st;
   },
 
   bake(g, env, st) {
-    const { W, H, s, rng } = env;
+    const { W, s, rng } = env;
     const { hy, top, sun } = st;
     // sky
     g.fillStyle = linear(g, 0, 0, 0, hy, [[0, '#3f6fa6'], [0.35, '#86aecb'], [0.62, '#f2c48c'], [0.85, '#ffcf8e'], [1, '#ffe2b0']]);
@@ -320,25 +321,12 @@ export default {
       glow(g, x, y, 12 * s, '#fff0c0', 0.9 * fl, true);
     }
 
-    // sun rays slanting from the upper left
-    if (env.quality > 0 && !env.night) {
+    // sun rays slanting from the upper left (pre-rendered, gently pulsing)
+    if (st.rays) {
       g.save();
       g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 5; i++) {
-        const a = 0.45 + i * 0.12 + Math.sin(t * 0.1 + i) * 0.02;
-        const al = 0.035 + 0.02 * Math.sin(t * 0.3 + i * 2);
-        g.save();
-        g.translate(st.sun.x, st.sun.y);
-        g.rotate(-a);
-        g.fillStyle = linear(g, 0, 0, 0, H * 1.4, [[0, '#ffe0a0', al], [1, '#ffe0a0', 0]]);
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.lineTo(-30 * s - i * 10 * s, H * 1.4);
-        g.lineTo(40 * s + i * 14 * s, H * 1.4);
-        g.closePath();
-        g.fill();
-        g.restore();
-      }
+      g.globalAlpha = 0.8 + 0.2 * Math.sin(t * 0.3);
+      g.drawImage(st.rays, 0, 0, W, H);
       g.restore();
     }
     // dust motes in the light
@@ -367,6 +355,31 @@ export default {
     }
   },
 };
+
+/** God rays from the low sun, rendered once at reduced resolution. */
+function makeRays(env, st) {
+  const { W, H, s } = env;
+  const k = 0.5; // half resolution: the rays are soft anyway
+  const c = makeCanvas(W * k, H * k);
+  const g = c.getContext('2d');
+  g.scale(k, k);
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 5; i++) {
+    const a = 0.45 + i * 0.12;
+    g.save();
+    g.translate(st.sun.x, st.sun.y);
+    g.rotate(-a);
+    g.fillStyle = linear(g, 0, 0, 0, H * 1.4, [[0, '#ffe0a0', 0.04 + 0.012 * (i % 2)], [1, '#ffe0a0', 0]]);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(-30 * s - i * 10 * s, H * 1.4);
+    g.lineTo(40 * s + i * 14 * s, H * 1.4);
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+  return c;
+}
 
 function newPetal(env, rng, anywhere) {
   const { W, H, s } = env;

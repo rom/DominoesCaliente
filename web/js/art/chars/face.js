@@ -20,11 +20,11 @@ const FACE_SHAPES = {
 };
 
 const EYE_SHAPES = {
-  almond: { ew: 12, eh: 5.6, tilt: 1.6, lid: 0.86 },
-  round: { ew: 11.5, eh: 6.8, tilt: 0.2, lid: 0.9 },
-  hooded: { ew: 12.5, eh: 5.2, tilt: 0.6, lid: 0.74 },
-  narrow: { ew: 12.5, eh: 4.4, tilt: 1.2, lid: 0.82 },
-  down: { ew: 12, eh: 5.6, tilt: -1.6, lid: 0.84 },
+  almond: { ew: 13.6, eh: 6.7, tilt: 1.8, lid: 0.86 },
+  round: { ew: 13, eh: 7.9, tilt: 0.2, lid: 0.9 },
+  hooded: { ew: 14, eh: 6.2, tilt: 0.6, lid: 0.76 },
+  narrow: { ew: 14, eh: 5.3, tilt: 1.3, lid: 0.82 },
+  down: { ew: 13.6, eh: 6.6, tilt: -1.8, lid: 0.84 },
 };
 
 const NOSES = {
@@ -39,14 +39,14 @@ const NOSES = {
 /** Derive the face geometry from traits. */
 export function faceGeom(t) {
   const s = { ...(FACE_SHAPES[t.face] || FACE_SHAPES.oval) };
-  s.jw *= t.jaw || 1;
+  s.jw = Math.min(s.jw * (t.jaw || 1), s.cw - 5);
   s.top = 84;
   const e = EYE_SHAPES[t.eyes] || EYE_SHAPES.almond;
   const n = { ...(NOSES[t.nose] || NOSES.straight) };
   n.w *= t.noseW || 1;
-  const spacing = t.eyeGap || 23;
+  const spacing = t.eyeGap || 24.5;
   const mouthY = 197 + (s.chinY - 216) * 0.35;
-  return { ...s, eye: e, nose: n, spacing, mouthY, mouthW: 16.5 * (t.mouthW || 1) };
+  return { ...s, eye: e, nose: n, spacing, mouthY, mouthW: 18 * (t.mouthW || 1) };
 }
 
 export function facePath(g) {
@@ -111,7 +111,7 @@ export function lashPath(eg, o, flick) {
 /** Lower lid; squint q 0..1 pushes it up (smiles, anger, suspicion). */
 export function lowerLidPath(eg, q) {
   const { inner: a, outer: b, ey, eh } = eg;
-  const yc = ey + eh * 1.05 - eh * 1.25 * q;
+  const yc = ey + eh * 1.05 - eh * 0.95 * q;
   return (
     `M${f(a[0] - eg.side)},${f(a[1])}C${f(xAt(eg, 0.25))},${f(yc)},${f(xAt(eg, 0.72))},${f(yc + 0.3)},${f(b[0] + eg.side)},${f(b[1])}` +
     `C${f(xAt(eg, 0.72))},${f(ey + eh * 1.05 + 3)},${f(xAt(eg, 0.25))},${f(ey + eh + 3)},${f(a[0] - eg.side)},${f(a[1])}Z`
@@ -119,8 +119,19 @@ export function lowerLidPath(eg, q) {
 }
 export function lowerLidEdge(eg, q) {
   const { inner: a, outer: b, ey, eh } = eg;
-  const yc = ey + eh * 1.05 - eh * 1.25 * q;
+  const yc = ey + eh * 1.05 - eh * 0.95 * q;
   return `M${f(a[0])},${f(a[1])}C${f(xAt(eg, 0.25))},${f(yc)},${f(xAt(eg, 0.72))},${f(yc + 0.3)},${f(b[0])},${f(b[1])}`;
+}
+
+/** Fine radial fibres in the iris. */
+function irisStriations(eg) {
+  const r0 = eg.eh * 0.42 + 1.6, r1 = eg.eh * 0.95 + 1.8;
+  let d = '';
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2 + (i % 3) * 0.07;
+    d += `M${f(eg.ex + Math.cos(a) * r0)},${f(EYE_Y + Math.sin(a) * r0)}L${f(eg.ex + Math.cos(a) * r1)},${f(EYE_Y + Math.sin(a) * r1)}`;
+  }
+  return d;
 }
 
 // ---- brows -------------------------------------------------------------------
@@ -128,8 +139,8 @@ export function lowerLidEdge(eg, q) {
 /** Filled, tapered eyebrow. raiseIn/raiseOut in px (positive = up). */
 export function browPath(eg, raiseIn, raiseOut, thk, arch = 2) {
   const { ex, ey, side } = eg;
-  const ix = ex - side * 11, ox = ex + side * 15.5, mx = ex + side * 3;
-  const iy = ey - 16.5 - raiseIn, oy = ey - 14 - raiseOut;
+  const ix = ex - side * (eg.ew - 1.5), ox = ex + side * (eg.ew + 4), mx = ex + side * 3;
+  const iy = ey - eg.eh * 1.45 - 9.5 - raiseIn, oy = ey - eg.eh * 1.1 - 9 - raiseOut;
   const my = (iy + oy) / 2 - 3.2 - arch - (raiseIn + raiseOut) * 0.1;
   const cx = 2 * mx - (ix + ox) / 2, cy = 2 * my - (iy + oy) / 2;
   const ti = 4.4 * thk, tm = 3.4 * thk, to = 1.3 * thk;
@@ -219,14 +230,17 @@ export function buildFace(t, g, col, u) {
   let face = `<path d="${fp}" fill="${url('skin')}" stroke="${col.skinLine}" stroke-width="1.1"/>`;
   face += `<path d="${fp}" fill="${url('faceShade')}"/>`;
   // cheekbone highlight + forehead sheen
-  face += `<ellipse cx="${HX - 30}" cy="163" rx="12" ry="7" fill="#fff" opacity=".10"/>`;
-  face += `<ellipse cx="${HX - 6}" cy="112" rx="20" ry="9" fill="#fff" opacity=".09"/>`;
+  face += `<path d="${fp}" fill="${url('sideShade')}"/>`;
+  face += `<path d="${fp}" fill="none" stroke="${url('rim')}" stroke-width="2.4"/>`;
+  face += `<ellipse cx="${HX - 30}" cy="165" rx="16" ry="10" fill="${url('soft')}" opacity=".7"/>`;
+  face += `<ellipse cx="${HX - 8}" cy="112" rx="26" ry="13" fill="${url('soft')}" opacity=".6"/>`;
+  face += `<path d="M${HX - g.jw + 2},${g.jawY - 4}C${HX - 20},${g.chinY + 2},${HX + 20},${g.chinY + 2},${HX + g.jw - 2},${g.jawY - 4}" stroke="${col.skinD}" stroke-width="5" fill="none" opacity=".12"/>`;
   // blush
   face += `<g data-p="blush" opacity="${f(t.blush ?? 0.35)}"><ellipse cx="${HX - 33}" cy="174" rx="13" ry="8" fill="${url('blush')}"/><ellipse cx="${HX + 33}" cy="174" rx="13" ry="8" fill="${url('blush')}"/></g>`;
   // jaw / chin definition
   face += `<path d="M${HX - 9},${g.chinY - 7}Q${HX},${g.chinY - 3},${HX + 9},${g.chinY - 7}" fill="none" stroke="${col.skinD}" stroke-width="1.4" opacity=".28" stroke-linecap="round"/>`;
   if (t.cleft) face += `<path d="M${HX},${g.chinY - 9}l0,5" stroke="${col.skinD}" stroke-width="1.3" opacity=".4" stroke-linecap="round"/>`;
-  face += `<ellipse cx="${HX + 2}" cy="${g.chinY - 12}" rx="9" ry="4" fill="#fff" opacity=".08"/>`;
+  face += `<ellipse cx="${HX + 1}" cy="${g.chinY - 11}" rx="11" ry="5" fill="${url('soft')}" opacity=".5"/>`;
   out.face = face;
 
   // ---- features (eyes, brows, nose, mouth): translated for head yaw ----
@@ -256,6 +270,8 @@ export function buildFace(t, g, col, u) {
     fe += `<path d="${ep}" fill="${url('sclera')}"/>`;
     fe += `<g clip-path="url(#${u}clip${S})">` +
       `<g data-p="iris${S}"><circle cx="${f(eg.ex)}" cy="${EYE_Y}" r="${f(eg.eh * 0.95 + 2.4)}" fill="${url('iris')}"/>` +
+      `<path d="${irisStriations(eg)}" stroke="#fff" stroke-width=".5" opacity=".22" fill="none"/>` +
+      `<circle cx="${f(eg.ex)}" cy="${EYE_Y}" r="${f(eg.eh * 0.95 + 2.4)}" fill="none" stroke="#000" stroke-width="1" opacity=".35"/>` +
       `<circle data-p="pupil${S}" cx="${f(eg.ex)}" cy="${EYE_Y}" r="${f(eg.eh * 0.42 + 0.9)}" fill="${col.pupil}"/>` +
       `<circle cx="${f(eg.ex - 2.6)}" cy="${EYE_Y - 2.6}" r="1.9" fill="#fff" opacity=".95"/>` +
       `<circle cx="${f(eg.ex + 2.4)}" cy="${EYE_Y + 2.1}" r=".9" fill="#fff" opacity=".7"/></g>` +
@@ -271,8 +287,8 @@ export function buildFace(t, g, col, u) {
   // nose
   const n = g.nose;
   const nx = HX + n.skew, ty = n.tip;
-  fe += `<path d="M${HX + 5},141C${HX + 6 + n.bump},${f(152)},${f(nx + 7 + n.bump * 0.6)},${f(ty - 12)},${f(nx + n.w * 0.7)},${f(ty - 2)}C${f(nx + n.w * 0.4)},${f(ty - 6)},${HX + 3},152,${HX + 1},141Z" fill="${col.skinD}" opacity=".2"/>`;
-  fe += `<path d="M${HX - 2},140Q${f(HX - 2 + n.bump * 0.5)},${f((140 + ty) / 2)},${f(nx - 1.5)},${f(ty - 5)}" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".14"/>`;
+  fe += `<path d="M${HX + 5},141C${HX + 6 + n.bump},${f(152)},${f(nx + 7 + n.bump * 0.6)},${f(ty - 12)},${f(nx + n.w * 0.7)},${f(ty - 2)}C${f(nx + n.w * 0.4)},${f(ty - 6)},${HX + 3},152,${HX + 1},141Z" fill="${url('noseSh')}" opacity=".9"/>`;
+  fe += `<path d="M${HX - 2},140Q${f(HX - 2 + n.bump * 0.5)},${f((140 + ty) / 2)},${f(nx - 1.5)},${f(ty - 5)}" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" opacity=".1"/>`;
   fe += `<ellipse cx="${f(nx)}" cy="${f(ty + 6.8)}" rx="${f(n.w + 1)}" ry="2.8" fill="${col.skinD}" opacity=".22"/>`;
   fe += `<ellipse cx="${f(nx)}" cy="${f(ty)}" rx="${f(n.r)}" ry="${f(n.r * 0.86)}" fill="${url('noseTip')}"/>`;
   for (const s of [-1, 1]) {
@@ -377,8 +393,19 @@ function facialHair(t, g, col, u) {
   };
   switch (t.facial) {
     case 'stubble': {
-      const d = `M${HX - g.cw + 3},160C${HX - g.cw + 4},182,${HX - g.jw - 2},${g.jawY},${HX - g.jw + 2},${g.jawY + 6}C${HX - 16},${g.chinY + 2},${HX + 16},${g.chinY + 2},${HX + g.jw - 2},${g.jawY + 6}C${HX + g.jw + 2},${g.jawY},${HX + g.cw - 4},182,${HX + g.cw - 3},160C${HX + 30},176,${HX + 16},${my - 9},${HX},${my - 9}C${HX - 16},${my - 9},${HX - 30},176,${HX - g.cw + 3},160Z`;
-      under += `<path d="${d}" fill="${hd}" opacity=".22"/><path d="${d}" fill="${url('stubble')}" opacity=".7"/>`;
+      // individual dots, denser towards the jaw so the edge fades softly
+      let d = '';
+      for (let i = 0; i < 900; i++) {
+        const x = HX + (R() * 2 - 1) * g.cw, y = 150 + R() * (g.chinY - 148);
+        const k = (y - 150) / (g.chinY - 150);
+        if (R() > k * k * 1.6) continue;
+        const half = y < g.jawY ? g.cw - (y - 150) * ((g.cw - g.jw) / (g.jawY - 150)) : g.jw - (y - g.jawY) * ((g.jw - g.chw) / (g.chinY - g.jawY + 1));
+        if (Math.abs(x - HX) > half - 2) continue;
+        if (y < my + 9 && y > my - 9 && Math.abs(x - HX) < mw + 1) continue; // keep the lips clear
+        if (y < g.nose.tip + 6 && Math.abs(x - HX) < g.nose.w + 6) continue;
+        d += `M${f(x)},${f(y)}h.01`;
+      }
+      under += `<path d="${d}" stroke="${hd}" stroke-width="1" stroke-linecap="round" opacity=".42"/>`;
       break;
     }
     case 'moustache':
@@ -409,4 +436,3 @@ function facialHair(t, g, col, u) {
   return { under, over, jaw };
 }
 
-export { mix };

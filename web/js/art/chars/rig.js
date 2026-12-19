@@ -16,8 +16,8 @@ const BASE = { bInL: 0, bOutL: 0, bInR: 0, bOutR: 0, lid: 0, sq: 0.05, smL: 0.12
 const M = (o) => ({ ...BASE, ...o });
 export const MOODS = {
   neutral: M({}),
-  happy: M({ bInL: 2, bOutL: 2.5, bInR: 2, bOutR: 2.5, sq: 0.5, smL: 0.9, smR: 0.9, mo: 0.2, mw: 1.04, tilt: 3, blush: 0.3 }),
-  sad: M({ bInL: 5.5, bOutL: -2.5, bInR: 5.5, bOutR: -2.5, lid: -0.22, sq: 0.12, smL: -0.6, smR: -0.6, mw: 0.9, tilt: -4, nod: 4, gy: 0.5 }),
+  happy: M({ bInL: 2, bOutL: 2.5, bInR: 2, bOutR: 2.5, sq: 0.38, lid: 0.04, smL: 0.9, smR: 0.9, mo: 0.2, mw: 1.04, tilt: 3, blush: 0.3 }),
+  sad: M({ bInL: 5.5, bOutL: -2.5, bInR: 5.5, bOutR: -2.5, lid: -0.12, sq: 0.12, smL: -0.6, smR: -0.6, mw: 0.9, tilt: -4, nod: 4, gy: 0.3 }),
   angry: M({ bInL: -5.5, bOutL: 2, bInR: -5.5, bOutR: 2, lid: -0.06, sq: 0.4, smL: -0.5, smR: -0.5, mo: 0.06, mw: 0.92, nod: 2, blush: 0.2, glow: 1 }),
   thinking: M({ bInL: 4, bOutL: 6, bInR: -2.5, bOutR: -1, lid: -0.1, sq: 0.22, smL: -0.08, smR: 0.22, mw: 0.82, tilt: -5, gx: 0.5, gy: -0.55 }),
   smug: M({ bInL: 1, bOutL: 4.5, bInR: -1.5, bOutR: 0.5, lid: -0.3, sq: 0.3, smL: 0.08, smR: 0.78, tilt: 5, nod: -2, glow: 0.6 }),
@@ -66,8 +66,12 @@ if (typeof document !== 'undefined') {
 
 // ---- IK ------------------------------------------------------------------------
 
-/** Two-bone IK: returns elbow point; bend = +1/-1 chooses the elbow side. */
-export function solveArm(S, T, L1, L2, bend) {
+/**
+ * Two-bone IK: returns elbow E and (reachable) hand point H. Of the two
+ * elbow solutions the one further out to the character's side (and a little
+ * lower) is chosen, which keeps elbows natural for every pose.
+ */
+export function solveArm(S, T, L1, L2, side) {
   let dx = T[0] - S[0], dy = T[1] - S[1];
   let d = Math.hypot(dx, dy);
   const maxD = L1 + L2 - 0.5, minD = Math.abs(L1 - L2) + 1;
@@ -75,8 +79,11 @@ export function solveArm(S, T, L1, L2, bend) {
   if (d < minD) { dx *= minD / (d || 1); dy *= minD / (d || 1); d = minD; }
   const base = Math.atan2(dy, dx);
   const cosA = clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1);
-  const a = base + bend * Math.acos(cosA);
-  const E = [S[0] + Math.cos(a) * L1, S[1] + Math.sin(a) * L1];
+  const A = Math.acos(cosA);
+  const E1 = [S[0] + Math.cos(base + A) * L1, S[1] + Math.sin(base + A) * L1];
+  const E2 = [S[0] + Math.cos(base - A) * L1, S[1] + Math.sin(base - A) * L1];
+  const score = (E) => E[0] * side + E[1] * 0.35;
+  const E = score(E1) >= score(E2) ? E1 : E2;
   const H = [S[0] + dx, S[1] + dy];
   return { E, H };
 }
@@ -88,7 +95,7 @@ export function restTransforms(geom, traits) {
   const restShape = (side) => (side < 0 ? 'hold' : traits.prop === 'fan' ? 'fan' : 'relax');
   for (const side of [-1, 1]) {
     const S = side < 0 ? 'L' : 'R', i = side < 0 ? 0 : 1;
-    const { E, H } = solveArm(b.S[i], b.rest[i], b.L1, b.L2, side < 0 ? 1 : -1);
+    const { E, H } = solveArm(b.S[i], b.rest[i], b.L1, b.L2, side);
     const fa = angDown(E, H);
     out['ua' + S] = `translate(${f(b.S[i][0])} ${f(b.S[i][1])}) rotate(${f(angDown(b.S[i], E))})`;
     out['fa' + S] = `translate(${f(E[0])} ${f(E[1])}) rotate(${f(fa)})`;
@@ -161,6 +168,7 @@ export class Actor {
     this.mouthCur = { open: 0, w: 1 };
     this.spring = { y: 0, v: 0, x: 0, vx: 0 };
     this.paused = false;
+    this.stdW = 0;
     this.cache = new Map();
     this.fx = this.initFx();
     this.applyShape('L', this.restShape.L);
@@ -332,7 +340,7 @@ export class Actor {
       if (tk.t < tk.speak) {
         const idx = Math.floor((tk.t / tk.speak) * tk.text.length);
         const v = visemeFor(tk.text[idx] || ' ');
-        talkOpen = v[0] * (0.8 + 0.2 * Math.sin(T * 23));
+        talkOpen = v[0] * 1.2 * (0.8 + 0.2 * Math.sin(T * 23));
         talkW = v[1];
       }
       if (tk.t >= tk.dur) { tk.resolve(); this.talk = null; }
@@ -355,7 +363,9 @@ export class Actor {
     const op = clamp(1 + c('op'), 0, 1);
     this.set(this.p.root, 'transform', `translate(${f(c('x') + 200 * (1 - s))} ${f(c('y') + 500 * (1 - s))}) scale(${f(s)})`);
     this.set(this.p.root, 'opacity', f(op));
-    this.set(this.p.body, 'transform', `rotate(${f(c('lean'))} 200 500) translate(${f(c('bx'))} ${f(by)})`);
+    const bodyT = `rotate(${f(c('lean'))} 200 500) translate(${f(c('bx'))} ${f(by)})`;
+    this.set(this.p.body, 'transform', bodyT);
+    this.set(this.p.arms, 'transform', bodyT);
     const sy = 1 + breath * 0.006;
     this.set(this.p.torso, 'transform', `matrix(1 0 0 ${f(sy * 1000) / 1000} 0 ${f(500 * (1 - sy) - breath * 0.6)})`);
 
@@ -418,14 +428,18 @@ export class Actor {
     const shrug = c('shrug') + breath * 1.2;
     const wob = (k) => wobble(T * 0.8, this.seed + k) * 0.8;
     const idleFan = this.restShape.R === 'fan' && !gs ? Math.sin(T * 5) * 10 : 0;
+    // characters with a non-table rest pose (fan) gesture from the table pose
+    const wantStd = gs && ('rx' in gs.def.ch || 'ry' in gs.def.ch) && gs.t < gs.def.dur - 0.25 ? 1 : 0;
+    this.stdW += (wantStd - this.stdW) * approach(dt, 0.12);
+    const rR = [lerp(b.rest[1][0], b.stdRest[0], this.stdW), lerp(b.rest[1][1], b.stdRest[1], this.stdW)];
     const targets = {
       L: [b.rest[0][0] + c('lx') + wob(1), b.rest[0][1] + c('ly') + wob(2)],
-      R: [b.rest[1][0] + c('rx') + wob(3), b.rest[1][1] + c('ry') + wob(4)],
+      R: [rR[0] + c('rx') + wob(3), rR[1] + c('ry') + wob(4)],
     };
     for (const S of ['L', 'R']) {
       const i = S === 'L' ? 0 : 1, side = S === 'L' ? -1 : 1;
       const Sh = [b.S[i][0], b.S[i][1] - shrug];
-      const { E, H } = solveArm(Sh, targets[S], b.L1, b.L2, side < 0 ? 1 : -1);
+      const { E, H } = solveArm(Sh, targets[S], b.L1, b.L2, side);
       const fa = angDown(E, H);
       this.set(this.p['ua' + S], 'transform', `translate(${f(Sh[0])} ${f(Sh[1])}) rotate(${f(angDown(Sh, E))})`);
       this.set(this.p['fa' + S], 'transform', `translate(${f(E[0])} ${f(E[1])}) rotate(${f(fa)})`);
@@ -460,9 +474,10 @@ export class Actor {
       const ang = ((22 - st.m.smR * 8 + st.mo * 14) * Math.PI) / 180;
       const lx = this.corner[2] - 3 + Math.cos(ang) * 40 + st.yaw * 5.5;
       const ly = this.corner[3] + 1 + Math.sin(ang) * 40 + st.nod * 0.75;
-      // rotate about head pivot
-      const px = 200 + (lx - 200) * Math.cos(a) - (ly - 222) * Math.sin(a) + st.yaw * 3;
-      const py = 222 + (lx - 200) * Math.sin(a) + (ly - 222) * Math.cos(a) + st.hy;
+      // static head enlargement, then rotate about the head pivot
+      const hx0 = 200 + (lx - 200) * 1.16, hy0 = 238 + (ly - 222) * 1.16;
+      const px = 200 + (hx0 - 200) * Math.cos(a) - (hy0 - 222) * Math.sin(a) + st.yaw * 3;
+      const py = 222 + (hx0 - 200) * Math.sin(a) + (hy0 - 222) * Math.cos(a) + st.hy;
       for (const p of fx.smoke) {
         p.age += dt;
         if (p.age > p.life) { p.age -= p.life; p.ox = px; p.oy = py; }

@@ -11,7 +11,10 @@ import {
 import { bossLayers } from './bosses.js';
 
 export const VIEW_HALF = [0, 0, 400, 500];
-export const VIEW_PORTRAIT = [92, 50, 216, 216];
+/** Heads are drawn in face space and enlarged a little for a stylised look. */
+export const HEAD_FIX = { x: 200, y: 238, s: 1.16, py: 222 };
+const HEAD_T = `translate(${HEAD_FIX.x} ${HEAD_FIX.y}) scale(${HEAD_FIX.s}) translate(-200 -${HEAD_FIX.py})`;
+export const VIEW_PORTRAIT = [78, 36, 244, 244];
 
 /** Resolve every colour a character needs from its traits. */
 export function resolveColours(t) {
@@ -90,6 +93,10 @@ function defs(t, col, u) {
   let d = '';
   d += rad(`${u}skin`, 0.42, 0.36, 0.72, stop(0, col.skinL) + stop(0.5, s) + stop(1, shade(s, -0.14)));
   d += rad(`${u}faceShade`, 0.47, 0.42, 0.62, stop(0.62, col.skinD, 0) + stop(1, col.skinD, 0.45));
+  d += lin(`${u}sideShade`, 1, 0, stop(0.45, col.skinD, 0) + stop(1, col.skinD, 0.32));
+  d += lin(`${u}rim`, 1, 0, stop(0, '#fff3dc', 0.55) + stop(0.3, '#fff3dc', 0));
+  d += rad(`${u}soft`, 0.5, 0.5, 0.5, stop(0, '#ffffff', 0.32) + stop(1, '#ffffff', 0));
+  d += lin(`${u}noseSh`, 1, 0, stop(0, col.skinD, 0.05) + stop(0.5, col.skinD, 0.28) + stop(1, col.skinD, 0.05));
   d += lin(`${u}skinS`, 1, 0, stop(0, col.skinL) + stop(1, col.skinD));
   d += lin(`${u}neck`, 0, 1, stop(0, shade(s, -0.38)) + stop(0.42, shade(s, -0.12)) + stop(1, s));
   d += rad(`${u}chest`, 0.4, 0.05, 0.6, stop(0, col.skinL) + stop(0.6, s) + stop(1, shade(s, -0.2)));
@@ -116,7 +123,12 @@ function defs(t, col, u) {
   d += lin(`${u}hairG`, 0, 1, stop(0, hl) + stop(0.4, col.hair) + stop(1, hd));
   d += rad(`${u}curl`, 0.35, 0.3, 0.75, stop(0, hl) + stop(0.55, col.hair) + stop(1, hd));
   d += lin(`${u}hairShade`, 0, 1, stop(0, hd, 0.6) + stop(0.4, hd, 0) + stop(1, hd, 0.25));
-  d += `<pattern id="${u}stubble" patternUnits="userSpaceOnUse" width="3" height="3"><circle cx="1" cy="1" r=".55" fill="${hd}"/><circle cx="2.4" cy="2.2" r=".45" fill="${hd}"/></pattern>`;
+  {
+    const R = rng(t.seed + 5);
+    let dots = '';
+    for (let i = 0; i < 26; i++) dots += `<circle cx="${f(R() * 11)}" cy="${f(R() * 11)}" r="${f(0.35 + R() * 0.3)}"/>`;
+    d += `<pattern id="${u}stubble" patternUnits="userSpaceOnUse" width="11" height="11"><g fill="${hd}">${dots}</g></pattern>`;
+  }
   d += lin(`${u}hatG`, 0, 1, stop(0, shade(hat, 0.25)) + stop(0.5, hat) + stop(1, shade(hat, -0.3)));
   d += `<pattern id="${u}dotsHat" patternUnits="userSpaceOnUse" width="12" height="12"><circle cx="3" cy="3" r="1.8" fill="#fff" opacity=".8"/><circle cx="9" cy="9" r="1.2" fill="#fff" opacity=".6"/></pattern>`;
   d += rad(`${u}clothShade`, 0.36, 0.2, 0.95, stop(0, '#ffffff', 0.16) + stop(0.4, '#ffffff', 0) + stop(1, '#140804', 0.42));
@@ -127,7 +139,7 @@ function defs(t, col, u) {
     ? stop(0, '#3a2210', 0.92) + stop(1, '#c9883a', 0.55)
     : stop(0, '#0d0d14') + stop(0.6, '#26223a') + stop(1, '#4a3a5a'));
   d += rad(`${u}pearl`, 0.35, 0.3, 0.7, stop(0, '#ffffff') + stop(1, '#cfc6bc'));
-  d += lin(`${u}tileBack`, 1, 1, stop(0, '#8e2416') + stop(1, '#4a0d07'));
+  d += lin(`${u}tileBack`, 1, 1, stop(0, '#fffaf0') + stop(1, '#e3d4b6'));
   d += lin(`${u}tileFace`, 1, 1, stop(0, '#fffdf5') + stop(1, '#e6d8bd'));
   d += lin(`${u}cup`, 1, 0, stop(0, '#ffffff') + stop(1, '#d6cdbd'));
   d += lin(`${u}glass`, 1, 0, stop(0, '#ffffff', 0.35) + stop(0.5, '#ffffff', 0.08) + stop(1, '#ffffff', 0.3));
@@ -138,6 +150,7 @@ function defs(t, col, u) {
     const hc = { shark: '#7fd6ff', diva: '#ff4fc3', smoke: '#ff8a2a', king: '#ff6a00' }[t.boss];
     d += rad(`${u}halo`, 0.5, 0.45, 0.5, stop(0, hc, 0.42) + stop(0.55, hc, 0.14) + stop(1, hc, 0));
     d += lin(`${u}flame`, 0, 1, stop(0, '#fff6c0', 0.95) + stop(0.25, '#ffc030', 0.9) + stop(0.6, '#ff5a10', 0.75) + stop(1, '#a8100a', 0), ' x1="0" y1="1" x2="0" y2="0"');
+    d += lin(`${u}flameCore`, 0, 1, stop(0, '#ffffff', 0.95) + stop(0.4, '#fff0a0', 0.85) + stop(1, '#ffb020', 0), ' x1="0" y1="1" x2="0" y2="0"');
     d += lin(`${u}cape`, 1, 1, stop(0, '#c4122a') + stop(0.6, '#7a0816') + stop(1, '#3a020a'));
   }
   if (t.outfit === 'gown') {
@@ -149,6 +162,24 @@ function defs(t, col, u) {
   }
   d += patternDef(t, col, u);
   return `<defs>${d}</defs>`;
+}
+
+/** Table top colours (far edge -> near) shared with the cinematics' big table. */
+export const TABLE_COLOURS = {
+  wood: ['#4a2512', '#7a4422'],
+  felt: ['#0d4a2c', '#1d6a40'],
+  marble: ['#bfb6aa', '#e8e2d8'],
+};
+export const TABLE_EDGE_Y = 432;
+
+/** A table top in front of the waist; the arms rest on it. */
+function tableBand(kind, b, u) {
+  const c = TABLE_COLOURS[kind] || TABLE_COLOURS.wood;
+  return `<linearGradient id="${u}tbl" gradientUnits="userSpaceOnUse" x1="0" y1="${TABLE_EDGE_Y}" x2="0" y2="500">${stop(0, c[0]) + stop(1, c[1])}</linearGradient>` +
+    `<radialGradient id="${u}tblSh" cx="0.5" cy="0" r="0.6">${stop(0, '#000', 0.45) + stop(1, '#000', 0)}</radialGradient>` +
+    `<rect x="-200" y="${TABLE_EDGE_Y}" width="800" height="${500 - TABLE_EDGE_Y + 30}" fill="url(#${u}tbl)"/>` +
+    `<rect x="${HX - b.sw - 40}" y="${TABLE_EDGE_Y}" width="${(b.sw + 40) * 2}" height="60" fill="url(#${u}tblSh)"/>` +
+    `<path d="M-200,${TABLE_EDGE_Y + 0.5}H600" stroke="#fff" stroke-opacity=".12" stroke-width="1.2"/>`;
 }
 
 function cigar(u) {
@@ -190,21 +221,20 @@ export function buildSVG(t, u, opts = {}) {
     `<g data-p="aura">${boss.aura}</g>` +
     `<ellipse cx="${HX}" cy="470" rx="${b.sw + 40}" ry="40" fill="url(#${u}shadow)"/>` +
     `<g data-p="body">` +
-    `<g data-p="hairBack">${hair.back}${boss.back}</g>` +
+    `<g data-p="hairBack"><g transform="${HEAD_T}">${hair.back}</g>${boss.back}</g>` +
     `<g data-p="torso">${neckMarkup(b, col, u)}${outfit.torso}${neckWear(t, b, col, u)}</g>` +
-    `<g data-p="head">${face.ears}${face.face}` +
+    `<g data-p="head"><g transform="${HEAD_T}">${face.ears}${face.face}` +
     `<g data-p="feat">${face.features}<g data-p="jawg">${face.jaw}</g>${t.prop === 'cigar' ? cigar(u) : ''}` +
     (t.prop === 'toothpick' ? `<g data-p="cigar"><path d="M0,0l22,6" stroke="#e8d3a0" stroke-width="1.8" stroke-linecap="round"/></g>` : '') +
     `${eyewear}</g>` +
-    `<g data-p="hairF">${hair.front}${hairFlower(t, g, col)}</g>${hat}${boss.head}${sweat}</g>` +
-    arm(-1) + arm(1) +
+    `<g data-p="hairF">${hair.front}${hairFlower(t, g, col)}</g>${hat}${boss.head}${sweat}</g></g>` +
     `</g>` +
+    (opts.table ? tableBand(opts.table, b, u) : '') +
     `<g data-p="prop">${tableProp(t, col, u)}</g>` +
+    `<g data-p="arms">${arm(-1) + arm(1)}</g>` +
     `<g data-p="fx">${boss.fx}${t.prop === 'cigar' ? Array.from({ length: 9 }, (_, i) => `<circle data-p="smoke" data-i="${i}" r="10" fill="url(#${u}smoke)" opacity="0"/>`).join('') : ''}</g>` +
     `</g></g>` +
-    (opts.table ? `<g><rect x="-20" y="470" width="440" height="40" fill="#5a3218"/><rect x="-20" y="470" width="440" height="5" fill="#8a5a30"/></g>` : '') +
     `</svg>`;
   return { svg: markup, geom: { face: g, body: b }, col };
 }
 
-export { f };

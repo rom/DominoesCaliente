@@ -218,7 +218,7 @@ export default {
   },
 
   update(dt, env, st) {
-    const { W, s, rng } = env;
+    const { s, rng } = env;
     st.fan.a += dt * 2.6;
     for (const w of st.walkers) {
       w.x += w.v * dt;
@@ -238,7 +238,6 @@ export default {
       p.r += 7 * s * dt;
       if (p.life > p.max) st.steam.splice(i, 1);
     }
-    void W;
   },
 
   drawMid(g, env, st) {
@@ -248,7 +247,7 @@ export default {
   },
 
   drawTop(g, env, st) {
-    const { W, H, s, t } = env;
+    const { H, s, t } = env;
     const { win, floorY } = st;
     // window light shafts falling into the room
     if (env.quality > 0 && !env.night) {
@@ -353,7 +352,6 @@ export default {
     g.fillStyle = linear(g, f.x - 26 * s, 0, f.x + 26 * s, 0, [[0, env.nc('#c8a070')], [0.5, env.nc('#8a6a40')], [1, env.nc('#4a3420')]]);
     roundRect(g, f.x - 24 * s, f.y - 8 * s, 48 * s, 22 * s, 10 * s);
     g.fill();
-    void W;
   },
 };
 
@@ -702,7 +700,7 @@ function drawFloor(g, env, st) {
 }
 
 function drawCounter(g, env, st) {
-  const { H, s, rng } = env;
+  const { s, rng } = env;
   const { counterTop, floorY, counter, machine } = st;
   const x0 = counter.x0, x1 = counter.x1;
   const front = counterTop + 26 * s, bottom = floorY + 40 * s;
@@ -767,7 +765,6 @@ function drawCounter(g, env, st) {
     if (ux > x1 - 20 * s) break;
     drawCup(g, ux, counterTop + 14 * s, s);
   }
-  void H;
 }
 
 function drawCup(g, x, y, s) {
@@ -871,7 +868,6 @@ function drawEspressoMachine(g, x, y, s, env) {
   // highlights
   g.fillStyle = css('#ffffff', 0.4);
   g.fillRect(x - w * 0.38, y - h + 8 * s, 4 * s, h * 0.6);
-  void env;
 }
 
 function drawMonstera(g, x, y, r, rng, s) {

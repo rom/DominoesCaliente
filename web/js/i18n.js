@@ -19,6 +19,25 @@ export function setLang(l) {
 
 export const getLang = () => lang;
 
+// Flags for the language pickers. Inline SVG (allowed by the CSP), drawn in a
+// 3:2 box; ids are made unique so several pickers can share a page.
+let flagSeq = 0;
+const FLAG_ART = {
+  en: (id) => `<clipPath id="${id}"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath>`
+    + '<path d="M0,0v30h60v-30z" fill="#012169"/>'
+    + '<path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/>'
+    + `<path d="M0,0L60,30M60,0L0,30" clip-path="url(#${id})" stroke="#C8102E" stroke-width="4"/>`
+    + '<path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/>'
+    + '<path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/>',
+  sv: () => '<path d="M0,0h60v30h-60z" fill="#006AA7"/><path d="M19,0h7v30h-7zM0,11.5h60v7h-60z" fill="#FECC02"/>',
+};
+
+/** SVG markup of the flag for a language (decorative: label the button). */
+export function flagSVG(l) {
+  const art = FLAG_ART[l] || FLAG_ART.en;
+  return `<svg class="flag" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">${art('flag' + (++flagSeq))}</svg>`;
+}
+
 /** Translate a key, filling {placeholders} from vars. */
 export function t(key, vars) {
   let s = (dicts[lang] && dicts[lang][key]) ?? (dicts.en && dicts.en[key]) ?? key;

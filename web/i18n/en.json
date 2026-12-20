@@ -133,6 +133,8 @@
   "top.empty": "No scores yet. Be the first!",
   "settings.title": "Settings",
   "settings.tab.game": "Game",
+  "settings.tab.language": "Language",
+  "settings.languageHelp": "Pick a flag to change the language. You can also change it from the flags on the title screen.",
   "settings.tab.look": "Look",
   "settings.tab.sound": "Sound",
   "settings.tab.keys": "Keys",

@@ -2,7 +2,7 @@
 // top 10, settings, help, pause and results. Each screen is plain HTML built
 // from templates; user-supplied text always goes through esc().
 
-import { t, tr, getLang, setLang, applyI18n, LANGS } from '../i18n.js';
+import { t, tr, getLang, setLang, applyI18n, LANGS, flagSVG } from '../i18n.js';
 import { settings, setSetting, resetSettings, keys, bindKey, keyLabel, DEFAULT_KEYS, THEMES, applyTheme } from '../settings.js';
 import { app, esc, setScene, showBoard, getBoard, toast, sleep, closeSheet, showSheet, confetti, preload3D } from '../app.js';
 import { runMatch } from '../game.js';
@@ -48,6 +48,21 @@ function seg(name, options, value) {
   return `<div class="seg" data-seg="${name}">${options.map(([v, label]) => `<button type="button" data-v="${esc(v)}" class="${String(v) === String(value) ? 'on' : ''}">${esc(label)}</button>`).join('')}</div>`;
 }
 
+// Flag buttons for choosing the language; `named` also prints the language name.
+function langPicker(named = false) {
+  const cur = getLang();
+  return `<div class="lang-flags${named ? ' named' : ''}" role="group" aria-label="${esc(t('settings.language'))}">${Object.entries(LANGS).map(([k, v]) =>
+    `<button type="button" class="flag-btn${cur === k ? ' on' : ''}" data-lang="${k}" lang="${k}" aria-pressed="${cur === k}" title="${esc(v)}" aria-label="${esc(v)}">${flagSVG(k)}${named ? `<span>${esc(v)}</span>` : ''}</button>`).join('')}</div>`;
+}
+
+function switchLang(l) {
+  if (l === getLang()) return false;
+  setSetting('lang', l);
+  setLang(l);
+  applyI18n();
+  return true;
+}
+
 function wireSegs(el, onChange) {
   el.querySelectorAll('[data-seg]').forEach((s) => s.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-v]');
@@ -74,7 +89,7 @@ export function titleScreen() {
   playMusic({ theme: 'menu' });
   const run = loadRun();
   const el = mount('title', `
-    <div class="lang-switch">${Object.entries(LANGS).map(([k, v]) => `<button class="btn ${getLang() === k ? 'on' : ''}" data-lang="${k}">${v}</button>`).join('')}</div>
+    <div class="lang-switch">${langPicker()}</div>
     <div class="title-wrap">
       <div class="logo"><span class="l1">Dominoes</span><span class="l2">Caliente</span><span class="tag">${t('app.tagline')}</span></div>
       <nav class="menu">
@@ -91,7 +106,7 @@ export function titleScreen() {
     <div class="corner">v${esc(app.config.version || 'dev')}</div>`);
   el.addEventListener('click', (e) => {
     const l = e.target.closest('[data-lang]');
-    if (l) { setSetting('lang', l.dataset.lang); setLang(l.dataset.lang); applyI18n(); titleScreen(); return; }
+    if (l) { if (switchLang(l.dataset.lang)) titleScreen(); return; }
     const b = e.target.closest('[data-go]');
     if (!b) return;
     ({
@@ -445,10 +460,12 @@ async function topScreen(back, me) {
 export function settingsScreen(back, tab = 'game') {
   const s = settings();
   const track = (() => { try { return currentTrackInfo(); } catch { return null; } })();
-  const tabs = ['game', 'look', 'sound', 'keys'];
+  const tabs = ['game', 'language', 'look', 'sound', 'keys'];
   const body = {
+    language: `
+      <div class="field"><span class="lbl">${t('settings.language')}</span>${langPicker(true)}</div>
+      <p><small>${t('settings.languageHelp')}</small></p>`,
     game: `
-      <div class="field"><span class="lbl">${t('settings.language')}</span>${seg('lang', Object.entries(LANGS), s.lang)}</div>
       <div class="field"><span class="lbl">${t('common.difficulty')}</span>${seg('difficulty', SKILLS.map((d) => [d, t('diff.' + d)]), s.difficulty)}</div>
       <div class="field"><span class="lbl">${t('settings.speed')}</span>${seg('speed', ['slow', 'normal', 'fast'].map((v) => [v, t('settings.speed.' + v)]), s.speed)}</div>
       <label class="check"><input type="checkbox" data-c="showMoves" ${s.showMoves ? 'checked' : ''}>${t('settings.showMoves')}</label>
@@ -482,7 +499,6 @@ export function settingsScreen(back, tab = 'game') {
   wireSegs(el, (k, v) => {
     if (k === 'textScale') v = +v;
     setSetting(k, v);
-    if (k === 'lang') { setLang(v); applyI18n(); redraw(); }
     if (k === 'theme') { setSetting('accent', ''); applyTheme(); redraw(); }
     if (k === 'textScale') applyTheme();
     if (k === 'surface') for (const b of Object.values(app.boards)) b && b.setSurface(v);
@@ -504,6 +520,8 @@ export function settingsScreen(back, tab = 'game') {
     const tb = e.target.closest('[data-tab]');
     if (tb) return settingsScreen(back, tb.dataset.tab);
     if (e.target.closest('[data-back]')) return back();
+    const lg = e.target.closest('[data-lang]');
+    if (lg) { if (switchLang(lg.dataset.lang)) redraw(); return; }
     const sk = e.target.closest('[data-skin]');
     if (sk) { setSetting('skin', sk.dataset.skin); for (const b of Object.values(app.boards)) b && b.setSkin(sk.dataset.skin); return redraw(); }
     if (e.target.closest('[data-acc-reset]')) { setSetting('accent', ''); applyTheme(); return redraw(); }

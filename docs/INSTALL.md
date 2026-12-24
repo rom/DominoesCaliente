@@ -133,7 +133,7 @@ change them in the in-game settings, which are stored in the browser)
 
 | Option | Default | Allowed values |
 |--------|---------|----------------|
-| `default-language` | `en` | `en`, `sv` |
+| `default-language` | `en` | for browsers that prefer neither: `en`, `sv` |
 | `default-difficulty` | `normal` | `super_easy`, `easy`, `normal`, `hard`, `super_hard`, `insane` |
 | `default-variant` | `draw` | `draw`, `block`, `all_fives`, `fives_threes`, `cuban`, `mexican_train` |
 | `default-view` | `3d` | `2d`, `3d` |

@@ -67,7 +67,7 @@ browser, so there are no image or audio assets.
 - **Top 10** per difficulty and overall, kept by the server.
 - **Demo mode**: starts from the menu or after a minute of inactivity.
 - **Online help** with the rules of every variant, in **English and
-  Swedish**.
+  Swedish**, switched with the flags in the top right corner.
 - **Controls**: mouse, touch, keyboard (every key can be remapped) and
   gamepad.
 - **Responsive**: from phones in portrait to 4K TVs.

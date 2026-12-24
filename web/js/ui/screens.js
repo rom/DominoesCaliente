@@ -4,7 +4,8 @@
 
 import { t, tr, getLang, setLang, applyI18n, LANGS, flagSVG } from '../i18n.js';
 import { settings, setSetting, resetSettings, keys, bindKey, keyLabel, DEFAULT_KEYS, THEMES, applyTheme } from '../settings.js';
-import { app, esc, setScene, showBoard, getBoard, toast, sleep, closeSheet, showSheet, confetti, preload3D } from '../app.js';
+import { app, esc, setScene, showBoard, getBoard, toast, sleep, closeSheet, showSheet, redrawAll, confetti, preload3D } from '../app.js';
+import { showFlags } from '../langflags.js';
 import { runMatch } from '../game.js';
 import * as C from '../engine/campaign.js';
 import { VARIANT_IDS } from '../engine/rules.js';
@@ -24,6 +25,8 @@ const $ = (id) => document.getElementById(id);
 const RUN_KEY = 'dc.run.v1';
 
 // ------------------------------------------------------------ screen plumbing
+// o.again() shows the same screen anew after a change of language; the language
+// flags are there on every screen that has it.
 function mount(name, html, o = {}) {
   closeSheet();
   const root = $('screen');
@@ -32,7 +35,8 @@ function mount(name, html, o = {}) {
   el.className = 'scr' + (o.dim ? ' dim' : '');
   el.innerHTML = html;
   root.appendChild(el);
-  app.screen = { name, el, onBack: o.onBack || null, onAction: o.onAction || null };
+  app.screen = { name, el, onBack: o.onBack || null, onAction: o.onAction || null, again: o.again || null };
+  showFlags(!!o.again);
   el.addEventListener('click', (e) => { if (e.target.closest('button')) sfx('click'); });
   const first = el.querySelector('[autofocus], .btn.primary, button');
   if (first && !o.noFocus) setTimeout(() => first.focus({ preventScroll: true }), 30);
@@ -40,27 +44,29 @@ function mount(name, html, o = {}) {
 }
 
 export function clearScreen() {
+  closeSheet();
   $('screen').innerHTML = '';
   app.screen = null;
+  showFlags(false);
 }
 
 function seg(name, options, value) {
   return `<div class="seg" data-seg="${name}">${options.map(([v, label]) => `<button type="button" data-v="${esc(v)}" class="${String(v) === String(value) ? 'on' : ''}">${esc(label)}</button>`).join('')}</div>`;
 }
 
-// Flag buttons for choosing the language; `named` also prints the language name.
-function langPicker(named = false) {
+// Flag buttons with names for the settings.
+function langPicker() {
   const cur = getLang();
-  return `<div class="lang-flags${named ? ' named' : ''}" role="group" aria-label="${esc(t('settings.language'))}">${Object.entries(LANGS).map(([k, v]) =>
-    `<button type="button" class="flag-btn${cur === k ? ' on' : ''}" data-lang="${k}" lang="${k}" aria-pressed="${cur === k}" title="${esc(v)}" aria-label="${esc(v)}">${flagSVG(k)}${named ? `<span>${esc(v)}</span>` : ''}</button>`).join('')}</div>`;
+  return `<div class="lang-flags named" role="group" aria-label="${esc(t('settings.language'))}">${Object.entries(LANGS).map(([k, v]) =>
+    `<button type="button" class="flag-btn${cur === k ? ' on' : ''}" data-lang="${k}" lang="${k}" aria-pressed="${cur === k}" title="${esc(v)}" aria-label="${esc(v)}">${flagSVG(k)}<span>${esc(v)}</span></button>`).join('')}</div>`;
 }
 
-function switchLang(l) {
-  if (l === getLang()) return false;
+/** Stores the chosen language and shows everything in it at once. */
+export function pickLang(l) {
   setSetting('lang', l);
   setLang(l);
   applyI18n();
-  return true;
+  redrawAll();
 }
 
 function wireSegs(el, onChange) {
@@ -89,7 +95,6 @@ export function titleScreen() {
   playMusic({ theme: 'menu' });
   const run = loadRun();
   const el = mount('title', `
-    <div class="lang-switch">${langPicker()}</div>
     <div class="title-wrap">
       <div class="logo"><span class="l1">Dominoes</span><span class="l2">Caliente</span><span class="tag">${t('app.tagline')}</span></div>
       <nav class="menu">
@@ -103,10 +108,8 @@ export function titleScreen() {
         ${inArcade() ? `<button class="btn ghost" data-go="exit">${t('menu.exit')}</button>` : ''}
       </nav>
     </div>
-    <div class="corner">v${esc(app.config.version || 'dev')}</div>`);
+    <div class="corner">v${esc(app.config.version || 'dev')}</div>`, { again: titleScreen });
   el.addEventListener('click', (e) => {
-    const l = e.target.closest('[data-lang]');
-    if (l) { if (switchLang(l.dataset.lang)) titleScreen(); return; }
     const b = e.target.closest('[data-go]');
     if (!b) return;
     ({
@@ -138,29 +141,29 @@ function armIdleDemo() {
 }
 
 // ------------------------------------------------------------ new campaign
-function newCampaignScreen() {
+function newCampaignScreen(c = {}) {
   const s = settings();
-  let avatar = s.avatar || avatars()[0]?.id;
-  let diff = s.difficulty || 'normal';
+  let avatar = c.avatar || s.avatar || avatars()[0]?.id;
+  let diff = c.diff || s.difficulty || 'normal';
   const el = mount('new', `
     <div class="panel sheet">
       <header><h2>${t('new.title')}</h2><button class="icon-btn" data-back>✕</button></header>
       <div class="body">
         <div class="field"><span class="lbl">${t('new.avatar')}</span>
           <div class="choices">${avatars().map((a) => `<button class="choice ${a.id === avatar ? 'on' : ''}" data-av="${a.id}"><span class="pic">${portraitSVG(a.id, 128)}</span><b>${esc(a.name)}</b><small>${esc(tr(a.title))}</small></button>`).join('')}</div></div>
-        <div class="field"><label for="nm">${t('new.name')}</label><input id="nm" type="text" maxlength="16" value="${esc(s.name || '')}" autocomplete="nickname"></div>
+        <div class="field"><label for="nm">${t('new.name')}</label><input id="nm" type="text" maxlength="16" value="${esc(c.name ?? s.name ?? '')}" autocomplete="nickname"></div>
         <div class="field"><span class="lbl">${t('new.difficulty')}</span>${seg('diff', SKILLS.map((d) => [d, t('diff.' + d)]), diff)}</div>
       </div>
       <footer><button class="btn ghost" data-back>${t('menu.back')}</button><button class="btn primary" data-start>${t('new.start')}</button></footer>
-    </div>`, { dim: true, onBack: titleScreen });
+    </div>`, { dim: true, onBack: titleScreen, again: () => newCampaignScreen({ avatar, diff, name: el.querySelector('#nm').value }) });
   wireSegs(el, (k, v) => { diff = v; });
   el.addEventListener('click', async (e) => {
     const a = e.target.closest('[data-av]');
     if (a) { avatar = a.dataset.av; el.querySelectorAll('[data-av]').forEach((x) => x.classList.toggle('on', x === a)); return; }
     if (e.target.closest('[data-back]')) return titleScreen();
     if (e.target.closest('[data-start]')) {
-      if (loadRun() && !(await confirmBox(t('new.overwrite')))) return;
-      const name = (el.querySelector('#nm').value || '').trim().slice(0, 16) || tr(app.roster.find((r) => r.id === avatar)?.name) || 'Player';
+      if (loadRun() && !(await confirmBox(() => t('new.overwrite')))) return;
+      const name = (el.querySelector('#nm').value || '').trim().slice(0, 16) || tr(app.roster.find((r) => r.id === avatar)?.name) || t('common.player');
       setSetting('name', name);
       setSetting('avatar', avatar);
       setSetting('difficulty', diff);
@@ -172,12 +175,13 @@ function newCampaignScreen() {
 }
 
 function confirmBox(msg) {
-  return new Promise((res) => {
-    const sh = showSheet(`<div class="panel result"><p>${esc(msg)}</p><div class="row" style="justify-content:center"><button class="btn" data-n>${t('common.no')}</button><button class="btn primary" data-y>${t('common.yes')}</button></div></div>`);
-    sh.querySelector('[data-y]').onclick = () => { closeSheet(); res(true); };
-    sh.querySelector('[data-n]').onclick = () => { closeSheet(); res(false); };
-    sh.querySelector('[data-n]').focus();
-  });
+  return new Promise((res) => { askSheet(msg, res); });
+}
+function askSheet(msg, res) {
+  const sh = showSheet(`<div class="panel result"><p>${esc(msg())}</p><div class="row" style="justify-content:center"><button class="btn" data-n>${t('common.no')}</button><button class="btn primary" data-y>${t('common.yes')}</button></div></div>`, () => askSheet(msg, res));
+  sh.querySelector('[data-y]').onclick = () => { closeSheet(); res(true); };
+  sh.querySelector('[data-n]').onclick = () => { closeSheet(); res(false); };
+  sh.querySelector('[data-n]').focus();
 }
 
 // ------------------------------------------------------------ level map
@@ -225,7 +229,7 @@ export function mapScreen(run) {
       <footer style="display:flex;gap:.8rem;justify-content:flex-end;padding:.9rem 1.3rem;border-top:1px solid var(--line);flex-wrap:wrap">
         <button class="btn ghost" data-end>${t('menu.endRun')}</button>
         <button class="btn primary" data-play>${t('map.play', { n: run.level })}</button></footer>
-    </div>`, { dim: true, onBack: titleScreen });
+    </div>`, { dim: true, onBack: titleScreen, again: () => mapScreen(run) });
   el.querySelectorAll('canvas[data-thumb]').forEach((c) => {
     try { const th = sceneThumbnail(c.dataset.thumb, 208, 96); c.getContext('2d').drawImage(th, 0, 0, 208, 96); } catch { /* scene not ready */ }
   });
@@ -234,7 +238,7 @@ export function mapScreen(run) {
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-back]')) return titleScreen();
     if (e.target.closest('[data-play]') || e.target.closest('.lvl.cur')) return playLevel(run);
-    if (e.target.closest('[data-end]')) { if (await confirmBox(t('menu.endRun') + '?')) endRun(run); }
+    if (e.target.closest('[data-end]')) { if (await confirmBox(() => t('menu.endRun') + '?')) endRun(run); }
   });
 }
 
@@ -303,6 +307,9 @@ export async function playLevel(run) {
 function levelResult(run, won, g, opp) {
   playMusic({ theme: won ? 'victory' : 'defeat' });
   if (won) { sfx('levelUp'); confetti(90); }
+  showLevelResult(run, won, g, opp);
+}
+function showLevelResult(run, won, g, opp) {
   const el = mount('result', `<div class="panel result">
     <h2>${t(won ? 'result.win' : 'result.lose')}</h2>
     <div class="row" style="justify-content:center"><span class="pic" style="width:6rem;height:6rem;border-radius:50%;overflow:hidden;display:block">${portraitSVG(opp.id, 128)}</span></div>
@@ -313,7 +320,7 @@ function levelResult(run, won, g, opp) {
     : `<p>${t('result.livesLeft', { n: g.lives })}</p>`}
     <div><small>${t('result.total')}</small><div class="big" style="font-size:1.6rem">${run.score}</div></div>
     <div class="row" style="justify-content:center"><button class="btn" data-map>${t('menu.back')}</button><button class="btn primary" data-next>${won ? t('common.next') : t('common.retry')}</button></div>
-  </div>`, { dim: true, onBack: () => mapScreen(run) });
+  </div>`, { dim: true, onBack: () => mapScreen(run), again: () => showLevelResult(run, won, g, opp) });
   el.querySelector('[data-next]').onclick = () => playLevel(run);
   el.querySelector('[data-map]').onclick = () => mapScreen(run);
 }
@@ -323,24 +330,27 @@ async function endRun(run, finished) {
   saveRun(run);
   clearRun();
   playMusic({ theme: finished ? 'credits' : 'defeat' });
-  const el = mount('end', `<div class="panel result"><h2>${t(finished ? 'result.finished' : 'result.gameOver')}</h2>
+  let sub = () => (run.score > 0 && !run.submitted ? t('common.loading') : '');
+  const draw = () => { const el = mount('end', `<div class="panel result"><h2>${t(finished ? 'result.finished' : 'result.gameOver')}</h2>
     <div><small>${t('common.score')}</small><div class="big">${run.score}</div></div>
-    <p id="sub">${t('common.loading')}</p>
-    <div class="row" style="justify-content:center"><button class="btn" data-top>${t('menu.top10')}</button><button class="btn primary" data-menu>${t('common.ok')}</button></div></div>`, { dim: true, onBack: titleScreen });
-  el.querySelector('[data-menu]').onclick = titleScreen;
-  el.querySelector('[data-top]').onclick = () => topScreen(titleScreen, run.name);
+    <p id="sub">${esc(sub())}</p>
+    <div class="row" style="justify-content:center"><button class="btn" data-top>${t('menu.top10')}</button><button class="btn primary" data-menu>${t('common.ok')}</button></div></div>`, { dim: true, onBack: titleScreen, again: draw });
+    el.querySelector('[data-menu]').onclick = titleScreen;
+    el.querySelector('[data-top]').onclick = () => topScreen(titleScreen, run.name);
+  };
+  draw();
   if (run.score > 0 && !run.submitted) {
     const r = await submitScore({ name: run.name, score: run.score, level: Math.min(40, run.finished ? 40 : run.level), difficulty: run.difficulty, variant: 'campaign', xp: run.xp, durationSec: Math.max(run.playSeconds, 20 * run.level) });
     run.submitted = true;
-    const p = el.querySelector('#sub');
-    if (p) p.textContent = r.offline ? t('toast.offline') : (r.rank ? t('result.submitted', { n: r.rank }) : t('result.notTop'));
-  } else el.querySelector('#sub').textContent = '';
+    sub = () => (r.offline ? t('toast.offline') : r.rank ? t('result.submitted', { n: r.rank }) : t('result.notTop'));
+    if (app.screen?.name === 'end') $('sub').textContent = sub();
+  }
 }
 
 // ------------------------------------------------------------ free play
-function freePlayScreen() {
+function freePlayScreen(chosen) {
   const s = settings();
-  const o = { variant: s.variant || 'draw', opponents: 1, difficulty: s.difficulty || 'normal', scene: 'random' };
+  const o = { variant: s.variant || 'draw', opponents: 1, difficulty: s.difficulty || 'normal', scene: 'random', ...chosen };
   const sceneOpts = [['random', t('free.random')], ...SCENES.map((x) => [x.id, tr(x.name)])];
   const el = mount('free', `<div class="panel sheet">
       <header><h2>${t('free.title')}</h2><button class="icon-btn" data-back>✕</button></header>
@@ -350,7 +360,7 @@ function freePlayScreen() {
         <div class="field"><span class="lbl">${t('common.difficulty')}</span>${seg('difficulty', SKILLS.map((d) => [d, t('diff.' + d)]), o.difficulty)}</div>
         <div class="field"><span class="lbl">${t('free.scene')}</span>${seg('scene', sceneOpts, o.scene)}</div>
       </div>
-      <footer><button class="btn ghost" data-back>${t('menu.back')}</button><button class="btn primary" data-start>${t('free.start')}</button></footer></div>`, { dim: true, onBack: titleScreen });
+      <footer><button class="btn ghost" data-back>${t('menu.back')}</button><button class="btn primary" data-start>${t('free.start')}</button></footer></div>`, { dim: true, onBack: titleScreen, again: () => freePlayScreen(o) });
   wireSegs(el, (k, v) => { o[k] = k === 'opponents' ? +v : v; });
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-back]')) return titleScreen();
@@ -377,18 +387,21 @@ async function startFree(o) {
   getBoard();
   const res = await runMatch({
     variant: o.variant, seed: (Date.now() >>> 0),
-    human: { name: s.name || 'Player', avatar, mult: 1, energy: 6 },
+    human: { name: s.name || t('common.player'), avatar, mult: 1, energy: 6 },
     opponents: opps.map((r) => ({ id: r.id, name: r.name, skill: o.difficulty })),
   });
   showBoard(false);
   if (res.quit) return freePlayScreen();
   playMusic({ theme: res.won ? 'victory' : 'defeat' });
   if (res.won) confetti(90);
+  showFreeResult(o, res);
+}
+function showFreeResult(o, res) {
   const el = mount('freeres', `<div class="panel result"><h2>${t(res.won ? 'game.matchWon' : 'result.lose')}</h2>
     <div class="row" style="justify-content:center">${res.scores.map((sc, i) => `<span class="chip"><b>${sc}</b></span>${i === 0 ? '<span>–</span>' : ''}`).join('')}</div>
-    <div class="row" style="justify-content:center"><button class="btn" data-menu>${t('menu.back')}</button><button class="btn primary" data-again>${t('game.again')}</button></div></div>`, { dim: true, onBack: freePlayScreen });
+    <div class="row" style="justify-content:center"><button class="btn" data-menu>${t('menu.back')}</button><button class="btn primary" data-again>${t('game.again')}</button></div></div>`, { dim: true, onBack: () => freePlayScreen(), again: () => showFreeResult(o, res) });
   el.querySelector('[data-again]').onclick = () => startFree(o);
-  el.querySelector('[data-menu]').onclick = freePlayScreen;
+  el.querySelector('[data-menu]').onclick = () => freePlayScreen();
 }
 
 // ------------------------------------------------------------ demo
@@ -430,13 +443,12 @@ export function stopDemo() {
 }
 
 // ------------------------------------------------------------ top 10
-async function topScreen(back, me) {
-  let diff = 'all';
+async function topScreen(back, me, diff = 'all') {
   const el = mount('top', `<div class="panel sheet">
     <header><h2>🏆 ${t('top.title')}</h2><button class="icon-btn" data-back>✕</button></header>
     <div class="body"><div class="tabs" data-tabs>${['all', ...SKILLS].map((d) => `<button data-d="${d}" class="${d === diff ? 'on' : ''}">${d === 'all' ? t('top.all') : t('diff.' + d)}</button>`).join('')}</div>
     <div id="toplist" style="margin-top:.8rem"></div></div>
-    <footer><button class="btn primary" data-back>${t('menu.back')}</button></footer></div>`, { dim: true, onBack: back });
+    <footer><button class="btn primary" data-back>${t('menu.back')}</button></footer></div>`, { dim: true, onBack: back, again: () => topScreen(back, me, diff) });
   const load = async () => {
     const box = el.querySelector('#toplist');
     box.textContent = t('common.loading');
@@ -463,7 +475,7 @@ export function settingsScreen(back, tab = 'game') {
   const tabs = ['game', 'language', 'look', 'sound', 'keys'];
   const body = {
     language: `
-      <div class="field"><span class="lbl">${t('settings.language')}</span>${langPicker(true)}</div>
+      <div class="field"><span class="lbl">${t('settings.language')}</span>${langPicker()}</div>
       <p><small>${t('settings.languageHelp')}</small></p>`,
     game: `
       <div class="field"><span class="lbl">${t('common.difficulty')}</span>${seg('difficulty', SKILLS.map((d) => [d, t('diff.' + d)]), s.difficulty)}</div>
@@ -493,7 +505,7 @@ export function settingsScreen(back, tab = 'game') {
   const el = mount('settings', `<div class="panel sheet">
     <header><h2>${t('settings.title')}</h2><button class="icon-btn" data-back>✕</button></header>
     <div class="body"><div class="tabs" data-tabs>${tabs.map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t('settings.tab.' + k)}</button>`).join('')}</div>${body[tab]}</div>
-    <footer><button class="btn primary" data-back>${t('common.ok')}</button></footer></div>`, { dim: true, onBack: back });
+    <footer><button class="btn primary" data-back>${t('common.ok')}</button></footer></div>`, { dim: true, onBack: back, again: () => settingsScreen(back, tab) });
   el.querySelectorAll('[data-tile]').forEach((sp) => sp.appendChild(tileElement(6, 5, sp.dataset.tile, 26, { dom: true })));
   const redraw = () => settingsScreen(back, tab);
   wireSegs(el, (k, v) => {
@@ -521,14 +533,14 @@ export function settingsScreen(back, tab = 'game') {
     if (tb) return settingsScreen(back, tb.dataset.tab);
     if (e.target.closest('[data-back]')) return back();
     const lg = e.target.closest('[data-lang]');
-    if (lg) { if (switchLang(lg.dataset.lang)) redraw(); return; }
+    if (lg) return pickLang(lg.dataset.lang);
     const sk = e.target.closest('[data-skin]');
     if (sk) { setSetting('skin', sk.dataset.skin); for (const b of Object.values(app.boards)) b && b.setSkin(sk.dataset.skin); return redraw(); }
     if (e.target.closest('[data-acc-reset]')) { setSetting('accent', ''); applyTheme(); return redraw(); }
     if (e.target.closest('[data-fs]')) return toggleFullscreen();
     if (e.target.closest('[data-reset-keys]')) { setSetting('keys', null); return redraw(); }
-    if (e.target.closest('[data-reset]')) { if (await confirmBox(t('settings.resetConfirm'))) { resetSettings(); applyTheme(); redraw(); } return; }
-    if (e.target.closest('[data-clear]')) { if (await confirmBox(t('settings.clearConfirm'))) { clearRun(); toast(t('toast.saved')); } return; }
+    if (e.target.closest('[data-reset]')) { if (await confirmBox(() => t('settings.resetConfirm'))) { resetSettings(); applyTheme(); redraw(); } return; }
+    if (e.target.closest('[data-clear]')) { if (await confirmBox(() => t('settings.clearConfirm'))) { clearRun(); toast(t('toast.saved')); } return; }
     const kb = e.target.closest('[data-bind]');
     if (kb) {
       kb.classList.add('wait');
@@ -563,7 +575,7 @@ export function helpScreen(back, tab = 'basics') {
   const el = mount('help', `<div class="panel sheet">
     <header><h2>${t('help.title')}</h2><button class="icon-btn" data-back>✕</button></header>
     <div class="body help-body"><div class="tabs" data-tabs>${tabs.map((k) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t('help.tab.' + k)}</button>`).join('')}</div>${body[tab]}</div>
-    <footer><button class="btn primary" data-back>${t('common.ok')}</button></footer></div>`, { dim: true, onBack: back });
+    <footer><button class="btn primary" data-back>${t('common.ok')}</button></footer></div>`, { dim: true, onBack: back, again: () => helpScreen(back, tab) });
   el.querySelectorAll('[data-ex]').forEach((sp) => { const [a, b] = sp.dataset.ex.split('-').map(Number); sp.appendChild(tileElement(a, b, settings().skin, 30, { dom: true })); });
   el.addEventListener('click', (e) => {
     const tb = e.target.closest('[data-tab]');
@@ -588,7 +600,7 @@ export function pauseMenu() {
       <button class="btn" data-p="quit">${t('menu.quit')}</button>
       ${inCampaign ? `<button class="btn ghost" data-p="end">${t('menu.endRun')}</button>` : ''}
       ${inArcade() ? `<button class="btn ghost" data-p="exit">${t('menu.exit')}</button>` : ''}
-    </nav></div>`, { dim: true, onBack: resume });
+    </nav></div>`, { dim: true, onBack: resume, again: pauseMenuAgain });
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-p]');
     if (!b) return;
@@ -597,7 +609,7 @@ export function pauseMenu() {
     if (act === 'settings') settingsScreen(pauseMenuAgain);
     if (act === 'help') helpScreen(pauseMenuAgain);
     if (act === 'quit') { clearScreen(); m.quit(); }
-    if (act === 'end') { if (await confirmBox(t('menu.endRun') + '?')) { clearScreen(); m.quit(); setTimeout(() => endRun(loadRun() || run), 50); } }
+    if (act === 'end') { if (await confirmBox(() => t('menu.endRun') + '?')) { clearScreen(); m.quit(); setTimeout(() => endRun(loadRun() || run), 50); } }
     if (act === 'exit') exitToArcade();
   });
 }

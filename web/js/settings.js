@@ -32,7 +32,7 @@ export const THEMES = {
 };
 
 const DEFAULTS = {
-  lang: '', // '' = from server / browser
+  lang: '', // '' = not chosen: see firstLanguage in i18n.js
   view: '3d',
   skin: 'ivory',
   surface: 'felt_green',
@@ -66,14 +66,10 @@ export function loadSettings(server = {}) {
   if (server.defaultVariant) base.variant = server.defaultVariant;
   if (typeof server.musicVolume === 'number') base.music = server.musicVolume;
   if (typeof server.sfxVolume === 'number') base.sfx = server.sfxVolume;
-  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) base.reducedMotion = true;
+  if (globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) base.reducedMotion = true;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { saved = {}; }
   s = { ...base, ...saved };
-  if (!s.lang) {
-    const nav = (navigator.language || 'en').slice(0, 2);
-    s.lang = server.defaultLanguage || (nav === 'sv' ? 'sv' : 'en');
-  }
   return s;
 }
 

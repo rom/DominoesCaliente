@@ -1,13 +1,15 @@
 // Dominoes Caliente: boot, the frame loop and input routing.
 
-import { loadLanguages, setLang, applyI18n, t } from './i18n.js';
+import { loadLanguages, firstLanguage, setLang, getLang, onLang, applyI18n, t, LANGS, flagSVG } from './i18n.js';
+import { mountFlags } from './langflags.js';
 import { loadSettings, settings, applyTheme, actionFor, onSetting } from './settings.js';
 import { getConfig } from './api.js';
 import { setArcadeMode } from './arcade.js';
 import { app, resizeScene, toggleView, sheetOpen, preload3D } from './app.js';
 import { ROSTER } from './art/characters.js';
 import { audio } from './audio/engine.js';
-import { titleScreen, pauseMenu, helpScreen, stopDemo, toggleFullscreen } from './ui/screens.js';
+import { sfx } from './audio/sfx.js';
+import { titleScreen, pauseMenu, helpScreen, stopDemo, toggleFullscreen, pickLang } from './ui/screens.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -17,8 +19,9 @@ async function boot() {
   app.roster = ROSTER;
   setArcadeMode(config.arcadeMode);
   loadSettings(config);
-  setLang(settings().lang);
+  setLang(firstLanguage(settings().lang, config.defaultLanguage));
   applyI18n();
+  mountFlags({ names: LANGS, draw: flagSVG, current: getLang, onChange: onLang, pick: (l) => { sfx('click'); pickLang(l); } });
   applyTheme();
   const a = audio();
   a.setMusicVolume(settings().music / 100);

@@ -162,7 +162,7 @@ func bind(fs *flag.FlagSet, c *Config) {
 	fs.StringVar(&c.LogFormat, "log-format", c.LogFormat, "log format: "+strings.Join(LogFormats, ", "))
 	fs.IntVar(&c.MaxNameLength, "max-name-length", c.MaxNameLength, "maximum length of a high score name (characters)")
 	fs.IntVar(&c.ScoreRateLimit, "score-rate-limit", c.ScoreRateLimit, "score submissions allowed per client IP and minute (0 = unlimited)")
-	fs.StringVar(&c.DefaultLanguage, "default-language", c.DefaultLanguage, "client default language: "+strings.Join(Languages, ", "))
+	fs.StringVar(&c.DefaultLanguage, "default-language", c.DefaultLanguage, "language for browsers that prefer none of these: "+strings.Join(Languages, ", "))
 	fs.StringVar(&c.DefaultDifficulty, "default-difficulty", c.DefaultDifficulty, "client default difficulty: "+strings.Join(Difficulties, ", "))
 	fs.StringVar(&c.DefaultVariant, "default-variant", c.DefaultVariant, "client default variant: "+strings.Join(Variants, ", "))
 	fs.StringVar(&c.DefaultView, "default-view", c.DefaultView, "client default board view: "+strings.Join(Views, ", "))

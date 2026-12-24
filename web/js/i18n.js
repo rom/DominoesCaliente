@@ -15,9 +15,20 @@ export async function loadLanguages() {
 export function setLang(l) {
   lang = LANGS[l] ? l : 'en';
   document.documentElement.lang = lang;
+  for (const fn of listeners) fn(lang);
 }
 
+const listeners = new Set();
+export function onLang(fn) { listeners.add(fn); }
+
 export const getLang = () => lang;
+
+/** The language to start in: the player's saved choice, the first of the
+ *  browser's languages the game has, the server's default, English. */
+export function firstLanguage(saved, server, wanted = navigator.languages || [navigator.language]) {
+  const known = (l) => Object.keys(LANGS).find((x) => x === String(l || '').toLowerCase().split('-')[0]);
+  return known(saved) || wanted.map(known).find(Boolean) || known(server) || 'en';
+}
 
 // Flags for the language pickers. Inline SVG (allowed by the CSP), drawn in a
 // 3:2 box; ids are made unique so several pickers can share a page.

@@ -179,8 +179,8 @@ a match gets close. `audio/sfx.js` synthesises every sound effect.
 UI strings live in `web/i18n/en.json` and `web/i18n/sv.json` (flat keys,
 `{name}` placeholders, English fallback). Generated content (character
 names and quotes, scene names, music titles) carries `{en, sv}` objects.
-The language comes from the player's choice, then the server's
-`default-language`, then the browser.
+The language comes from the player's choice, then the browser's
+languages, then the server's `default-language`, then English.
 
 ## Settings
 

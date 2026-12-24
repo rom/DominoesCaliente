@@ -18,7 +18,7 @@ screen. On a phone you can also "Add to home screen".
 | Demo | watch the computer play; it also starts by itself after a minute on the title screen |
 | Exit to arcade | only shown inside the Arcade launcher |
 
-The flags in the top right corner of the title screen switch between
+The flags in the top right corner of every menu switch between
 English (Union Jack) and Swedish (Swedish flag). The choice is saved for your
 next visit.
 
@@ -90,7 +90,7 @@ skips a film sequence and ends the demo.
 ## Settings
 
 - **Language**: English or Swedish, chosen by flag (the same choice as the
-  flags on the title screen).
+  flags in the top right corner).
 - **Game**: default difficulty, game speed, move highlighting,
   auto-play, film sequences, reset, delete campaign progress.
 - **Look**: 2D/3D, tile style (classic ivory, black onyx, Havana mahogany,

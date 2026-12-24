@@ -13,7 +13,7 @@ import { tileElement } from './render/tileskins.js';
 import { createCharacter, portraitSVG } from './art/characters.js';
 import { sfx } from './audio/sfx.js';
 import { setIntensity } from './audio/music.js';
-import { t, line } from './i18n.js';
+import { t, line, getLang } from './i18n.js';
 import { settings } from './settings.js';
 import { app, getBoard, popAt, banner, confetti, flames, toast, sleep, esc, showSheet, closeSheet } from './app.js';
 
@@ -103,7 +103,7 @@ class Match {
       div.className = 'seat';
       div.style.left = pos[i - 1] + '%';
       let handle = null;
-      try { handle = createCharacter(p.charId, { lang: settings().lang, framing: 'half', mirror: n > 1 && i === 1 }); } catch (e) { console.warn(e); }
+      try { handle = createCharacter(p.charId, { lang: getLang(), framing: 'half', mirror: n > 1 && i === 1 }); } catch (e) { console.warn(e); }
       if (handle) div.appendChild(handle.el);
       seats.appendChild(div);
       const entry = this.rosterOf(p.charId);
@@ -124,6 +124,12 @@ class Match {
     $('player-card').innerHTML = `<div class="av">${portraitSVG(me.charId, 64)}</div><div><b>${esc(me.name)}</b><small>${this.demo ? t('game.demo') : ''}</small></div>`;
     this.renderScores();
     this.renderPowers();
+  }
+
+  /** The HUD in the current language. */
+  relabel() {
+    this.buildHud();
+    if ($('status').textContent) this.updateTurnUi();
   }
 
   targetText() {
@@ -574,20 +580,23 @@ class Match {
     // the summary sheet: every hand revealed
     const skin = settings().skin;
     const rows = st.players.map((p) => `<div class="hr"><span class="nm">${esc(p.name)}</span><span class="tiles" data-p="${p.index}"></span><b>${R.handPips(p.hand)}</b></div>`).join('');
-    const title = st.rules.scoring === 'train' ? t('game.handOver') : t('game.handWon', { name: winner.name, n: e.points });
-    const sheet = showSheet(`<div class="panel result"><h2>${esc(title)}</h2><div class="handsum">${rows}</div>
-      <div class="row" style="justify-content:center">${st.players.map((p) => `<span class="chip"><span class="av">${portraitSVG(p.charId, 40)}</span>${esc(p.name)} <b>${p.score}</b></span>`).join('')}</div>
-      <button class="btn primary" data-act="next">${t('game.nextHand')}</button></div>`);
-    for (const p of st.players) {
-      const box = sheet.querySelector(`[data-p="${p.index}"]`);
-      for (const tl of p.hand) box.appendChild(tileElement(tl.a, tl.b, skin, 16, { dom: true }));
-    }
+    const title = () => (st.rules.scoring === 'train' ? t('game.handOver') : t('game.handWon', { name: winner.name, n: e.points }));
+    const show = () => {
+      const sheet = showSheet(`<div class="panel result"><h2>${esc(title())}</h2><div class="handsum">${rows}</div>
+        <div class="row" style="justify-content:center">${st.players.map((p) => `<span class="chip"><span class="av">${portraitSVG(p.charId, 40)}</span>${esc(p.name)} <b>${p.score}</b></span>`).join('')}</div>
+        <button class="btn primary" data-act="next">${t('game.nextHand')}</button></div>`, this.demo ? null : show);
+      for (const p of st.players) {
+        const box = sheet.querySelector(`[data-p="${p.index}"]`);
+        for (const tl of p.hand) box.appendChild(tileElement(tl.a, tl.b, skin, 16, { dom: true }));
+      }
+      sheet.querySelector('[data-act="next"]').onclick = () => this.sheetDone();
+      sheet.querySelector('[data-act="next"]').focus();
+    };
     await new Promise((res) => {
       const done = () => { clearTimeout(timer); this.sheetDone = null; closeSheet(); res(); };
       const timer = this.demo ? setTimeout(done, 3500) : null;
       this.sheetDone = done;
-      sheet.querySelector('[data-act="next"]').onclick = done;
-      sheet.querySelector('[data-act="next"]').focus();
+      show();
     });
   }
 

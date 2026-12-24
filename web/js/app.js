@@ -1,6 +1,7 @@
 // Shared application state and services: the background scene, the board
 // renderers (2D / 3D), overlays and the little effects every screen uses.
 
+import { showFlags } from './langflags.js';
 import { createScene } from './art/scenes.js';
 import { getBeat } from './audio/music.js';
 import { createBoard2D } from './render/board2d.js';
@@ -98,16 +99,27 @@ export function toggleView() {
 
 // ------------------------------------------------------------ overlays
 let sheetEl = null;
-/** A modal card over the game (hand summaries, pause). Returns its element. */
-export function showSheet(html) {
+let sheetAgain = null;
+/** A modal card over the game (hand summaries, pause). Returns its element.
+ *  again() shows it anew (after a change of language). */
+export function showSheet(html, again) {
   closeSheet();
   sheetEl = document.createElement('div');
   sheetEl.className = 'scr dim';
   sheetEl.innerHTML = html;
   $('screen').appendChild(sheetEl);
+  sheetAgain = again || null;
+  showFlags(!!again);
   return sheetEl;
 }
-export function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; } }
+export function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = sheetAgain = null; showFlags(!!app.screen); } }
+/** Shows the screen, the match and the sheet in the current language. */
+export function redrawAll() {
+  const again = sheetAgain;
+  app.screen?.again?.();
+  app.match?.relabel();
+  again?.();
+}
 export const sheetOpen = () => !!sheetEl;
 
 export function toast(msg) {
